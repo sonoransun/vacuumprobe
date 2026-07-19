@@ -21,8 +21,8 @@ import numpy as np
 from dataclasses import dataclass
 from typing import Optional
 
-from .config import LundParams, SchwingerParams, SpinParams
-from .kinematics import FourVector
+from .config import FragmentationParams, LundParams, SchwingerParams, SpinParams
+from .kinematics import FourVector, delta_r
 from .particles import (
     ParticleData, LAMBDA, LAMBDA_BAR, SIGMA_ZERO, SIGMA_ZERO_BAR,
     K_PLUS, K_MINUS, K_ZERO_SHORT, PI_PLUS, PI_MINUS, PI_ZERO,
@@ -41,6 +41,10 @@ class GeneratedParticle:
     spin: SpinState
     is_primary: bool  # True if primary, False if from feed-down
     origin_pair: Optional[int] = None  # Index of the Schwinger pair that created this
+    # Lab-frame decay daughters, set by the decay pass in CollisionSimulator
+    # when decay_mode == "physical". For Lambda: (proton, pi-);
+    # for Lambda-bar: (antiproton, pi+). Baryon first.
+    daughters: Optional[tuple[FourVector, FourVector]] = None
 
 
 class StringFragmenter:
@@ -53,39 +57,27 @@ class StringFragmenter:
     4. Spin correlations are tracked from production through hadronization
 
     Baryon production: When a diquark-antidiquark pair is produced from
-    the string (suppressed by ~0.1 relative to qq-bar), the diquark
-    combines with a strange quark to form Lambda/Sigma baryons.
+    the string (probability fragmentation.diquark_prob per break), the
+    diquark combines with a strange quark to form Lambda/Sigma baryons.
     """
-
-    # Probability of producing a baryon-antibaryon pair at each string break.
-    # In PYTHIA this is ~0.09 (diquark suppression), but we boost it here
-    # because our simplified string model has fewer breaks per string
-    # than the full Lund model. Tuned to match ~0.15 Lambda/event in pp 200 GeV.
-    DIQUARK_PROB = 0.25
-
-    # When diquark production fires, probability that it produces a
-    # strange baryon (Lambda/Sigma) vs non-strange (proton).
-    # In reality ss-bar is suppressed ~0.3 relative to uu-bar, but
-    # diquark production preferentially makes strange baryons because
-    # the ud diquark is the lightest and couples to s to form Lambda.
-    STRANGE_BARYON_PROB = 0.45
-
-    # Fraction of strange baryons that are direct Lambda (vs Sigma0->Lambda)
-    # Lambda:Sigma0 ~ 1:3 from spin counting
-    LAMBDA_VS_SIGMA0 = 0.25
 
     def __init__(
         self,
         lund_params: LundParams,
         schwinger_params: SchwingerParams,
+        frag_params: FragmentationParams,
         spin_params: SpinParams,
         rng: np.random.Generator,
     ):
         self.lund = lund_params
+        self.frag = frag_params
         self.schwinger_producer = SchwingerProducer(schwinger_params, rng)
         self.spin_correlator = SpinCorrelator(spin_params, rng)
         self.spin_params = spin_params
         self.rng = rng
+        # Collision-level sqrt(s), set per string by fragment_string;
+        # drives the (mild) energy dependence of the pair rapidity width.
+        self._collision_sqrt_s = 200.0
 
     def lund_fragmentation_function(self, z: np.ndarray, m_perp: float) -> np.ndarray:
         """Evaluate the symmetric Lund fragmentation function.
@@ -119,6 +111,7 @@ class StringFragmenter:
         string_energy: float,
         initial_quark_pdg: int,
         initial_antiquark_pdg: int,
+        collision_sqrt_s: float = 200.0,
     ) -> list[GeneratedParticle]:
         """Fragment a string into hadrons.
 
@@ -132,10 +125,13 @@ class StringFragmenter:
             string_energy: Total energy of the string (GeV).
             initial_quark_pdg: PDG ID of the quark at one end.
             initial_antiquark_pdg: PDG ID of the antiquark at the other end.
+            collision_sqrt_s: sqrt(s) of the parent collision (GeV); sets
+                the rapidity plateau width available to pair systems.
 
         Returns:
             List of produced hadrons with momenta and spins.
         """
+        self._collision_sqrt_s = collision_sqrt_s
         particles = []
         remaining_energy = string_energy
         pair_index = 0
@@ -146,7 +142,7 @@ class StringFragmenter:
         while remaining_energy > min_hadron_energy:
             # Decide: produce a meson or a baryon pair?
             if (remaining_energy > 2 * LAMBDA.mass + 0.5 and
-                    self.rng.random() < self.DIQUARK_PROB):
+                    self.rng.random() < self.frag.diquark_prob):
                 # Baryon-antibaryon pair production
                 new_particles = self._produce_baryon_pair(
                     remaining_energy, pair_index
@@ -216,11 +212,12 @@ class StringFragmenter:
         """
         # Flavor selection for the baryon pair
         # Strange baryons (Lambda/Sigma) require ss-bar from the vacuum
-        is_strange = self.rng.random() < self.STRANGE_BARYON_PROB
-        pair = self.schwinger_producer.produce_pair()
+        is_strange = self.rng.random() < self.frag.strange_baryon_prob
 
         if is_strange:
-            # Produce Lambda-Lambda-bar or Sigma0-Sigma0-bar pair
+            # Produce Lambda-Lambda-bar pair; the Schwinger draw supplies
+            # the tunneling transverse momentum of the ss-bar pair.
+            pair = self.schwinger_producer.produce_pair()
             return self._produce_lambda_pair(pair, available_energy, pair_index)
         else:
             # Non-strange baryon pair (p p-bar) — less interesting for our analysis
@@ -246,10 +243,11 @@ class StringFragmenter:
         # Generate spin states from vacuum ss-bar pair
         s_spin, sbar_spin = self.spin_correlator.generate_vacuum_pair_spins()
 
-        # Decide Lambda vs Sigma0 for each baryon independently
-        # (accounts for the ~89% feed-down fraction)
-        baryon1_is_primary = self.rng.random() < self.LAMBDA_VS_SIGMA0
-        baryon2_is_primary = self.rng.random() < self.LAMBDA_VS_SIGMA0
+        # Decide direct Lambda vs Sigma0 feed-down for each baryon
+        # independently, driven by the configured feed-down fraction.
+        f_primary = 1.0 - self.spin_params.feeddown_fraction
+        baryon1_is_primary = self.rng.random() < f_primary
+        baryon2_is_primary = self.rng.random() < f_primary
 
         m1 = LAMBDA.mass
         m2 = LAMBDA_BAR.mass
@@ -265,12 +263,13 @@ class StringFragmenter:
         #   - The string break point is nearly at rest (small rapidity boost)
         # Long-range pairs arise when the string is fast at the break point.
 
-        # Relative transverse momentum (from Schwinger tunneling, small)
-        pt_rel = self.schwinger_producer.generate_transverse_momentum() * 0.3
+        # Relative transverse momentum: the ss-bar pair's Schwinger
+        # tunneling pT (small), consumed from the actual draw.
+        pt_rel = ss_pair.pt_quark * 0.3
 
         # Pair invariant mass: peaked just above threshold
         # Small excess = close pairs; large excess = separated pairs
-        pair_mass = m1 + m2 + self.rng.exponential(0.15)
+        pair_mass = m1 + m2 + self.rng.exponential(self.frag.pair_mass_excess_scale)
         pair_mass = min(pair_mass, available_energy * 0.8)
 
         # Decay the pair system into Lambda + Lambda-bar in pair CM frame
@@ -293,10 +292,21 @@ class StringFragmenter:
         e2_star = np.sqrt(m2**2 + px_star**2 + py_star**2 + pz_star**2)
 
         # Boost the pair system: the string break point has a random
-        # longitudinal rapidity (uniform in the string rapidity range)
-        # and small transverse momentum
-        y_pair = self.rng.normal(0, 0.5)  # Rapidity of the pair system
-        pt_pair = self.schwinger_producer.generate_transverse_momentum()
+        # longitudinal rapidity and a substantial common transverse
+        # momentum inherited from the string's transverse motion. The
+        # common boost collimates the same-origin pair (small Delta_phi,
+        # both above the pT cut) — this is what places same-origin pairs
+        # in the short-range window.
+        # Rapidity width grows ~ln(sqrt_s), normalized to be exact at
+        # 200 GeV: w(200) = pair_rapidity_width, w(510) ~ 1.28x wider.
+        y_width = self.frag.pair_rapidity_width * max(
+            0.3, 1.0 + 0.3 * np.log(self._collision_sqrt_s / 200.0)
+        )
+        y_pair = self.rng.normal(0, y_width)
+        pt_pair = np.array([
+            self.rng.normal(0, self.frag.pair_pt_sigma),
+            self.rng.normal(0, self.frag.pair_pt_sigma),
+        ])
         phi_pair = np.arctan2(pt_pair[1], pt_pair[0])
         pt_pair_mag = np.sqrt(pt_pair[0]**2 + pt_pair[1]**2)
 
@@ -316,16 +326,32 @@ class StringFragmenter:
         mom1 = mom1_cm.boost(beta)
         mom2 = mom2_cm.boost(beta)
 
+        # Energy conservation: the string must be able to pay for the
+        # boosted pair. The common boost is drawn independently of the
+        # string energy, so reject configurations that would overdraw
+        # the remaining energy (soft strings make slow pairs).
+        if mom1.e + mom2.e > available_energy:
+            return None
+
         # Transfer spin to Lambda
         # In SU(6), s-quark carries 100% of Lambda spin
         spin1 = self.spin_correlator.transfer_to_lambda(s_spin)
         spin2 = self.spin_correlator.transfer_to_lambda(sbar_spin)
 
+        # Quantum decoherence: the intrinsic pair correlation degrades
+        # with the pair's angular separation, applied here where the
+        # final kinematics are known.
+        if self.spin_params.apply_decoherence_at_generation:
+            dr = delta_r(mom1.rapidity, mom1.phi, mom2.rapidity, mom2.phi)
+            spin1, spin2 = self.spin_correlator.apply_pair_decoherence(
+                spin1, spin2, dr
+            )
+
         # Apply feed-down depolarization for Sigma0 -> Lambda
         if not baryon1_is_primary:
-            spin1 = self._apply_sigma0_feeddown(spin1)
+            spin1 = self.spin_correlator.apply_sigma0_depolarization(spin1)
         if not baryon2_is_primary:
-            spin2 = self._apply_sigma0_feeddown(spin2)
+            spin2 = self.spin_correlator.apply_sigma0_depolarization(spin2)
 
         return [
             GeneratedParticle(
@@ -343,20 +369,6 @@ class StringFragmenter:
                 origin_pair=pair_index,
             ),
         ]
-
-    def _apply_sigma0_feeddown(self, spin: SpinState) -> SpinState:
-        """Apply Sigma0 -> Lambda + gamma depolarization.
-
-        The EM decay Sigma0 -> Lambda + gamma reduces the Lambda
-        polarization by a factor of -1/3 (the depolarization factor
-        from the Sigma0 spin structure).
-        """
-        depol = self.spin_params.sigma0_depolarization
-        return SpinState(
-            depol * spin.px,
-            depol * spin.py,
-            depol * spin.pz,
-        )
 
     def _produce_proton_pair(
         self,
@@ -432,11 +444,12 @@ class EventGenerator:
         self,
         lund_params: LundParams,
         schwinger_params: SchwingerParams,
+        frag_params: FragmentationParams,
         spin_params: SpinParams,
         rng: np.random.Generator,
     ):
         self.fragmenter = StringFragmenter(
-            lund_params, schwinger_params, spin_params, rng
+            lund_params, schwinger_params, frag_params, spin_params, rng
         )
         self.rng = rng
         self._next_pair_id = 0
@@ -480,7 +493,7 @@ class EventGenerator:
             qbar_pdg = -self.rng.choice(valence_flavors)
 
             string_particles = self.fragmenter.fragment_string(
-                string_energy, q_pdg, qbar_pdg
+                string_energy, q_pdg, qbar_pdg, collision_sqrt_s=sqrt_s
             )
             # Assign globally unique pair IDs
             self._reassign_pair_ids(string_particles)
@@ -503,7 +516,9 @@ class EventGenerator:
         q_pdg = quarks[flavor_idx].pdg_id
         qbar_pdg = antiquarks[flavor_idx].pdg_id
 
-        particles = self.fragmenter.fragment_string(sqrt_s, q_pdg, qbar_pdg)
+        particles = self.fragmenter.fragment_string(
+            sqrt_s, q_pdg, qbar_pdg, collision_sqrt_s=sqrt_s
+        )
         self._reassign_pair_ids(particles)
         return particles
 
@@ -511,14 +526,20 @@ class EventGenerator:
         self,
         sqrt_s_nn: float,
         n_coll: int,
-        global_polarization: float = 0.0,
+        polarization_vec: Optional[np.ndarray] = None,
     ) -> list[GeneratedParticle]:
         """Generate particles from a heavy-ion collision.
 
         Multiple overlapping strings from nucleon-nucleon collisions,
-        plus collective effects (global polarization from vorticity).
+        plus collective effects: a global polarization vector from the
+        vorticity of the medium, aligned with the event angular momentum
+        (perpendicular to the reaction plane). Both Lambda and Lambda-bar
+        align with the same axis — vorticity polarizes particle and
+        antiparticle identically.
         """
         particles = []
+        apply_pol = (polarization_vec is not None and
+                     float(np.linalg.norm(polarization_vec)) > 1e-10)
 
         for _ in range(n_coll):
             eff_energy = sqrt_s_nn * self.rng.exponential(0.2)
@@ -529,20 +550,21 @@ class EventGenerator:
             qbar_pdg = -self.rng.choice(valence_flavors)
 
             string_particles = self.fragmenter.fragment_string(
-                eff_energy, q_pdg, qbar_pdg
+                eff_energy, q_pdg, qbar_pdg, collision_sqrt_s=sqrt_s_nn
             )
             self._reassign_pair_ids(string_particles)
 
-            # Apply global polarization to Lambda/Lambda-bar
-            if abs(global_polarization) > 1e-10:
+            # Add the vorticity polarization to Lambda/Lambda-bar spins
+            if apply_pol:
                 for p in string_particles:
                     if p.particle_data.pdg_id in (LAMBDA.pdg_id, LAMBDA_BAR.pdg_id):
-                        # Global polarization along angular momentum axis (y)
-                        p.spin = SpinState(
-                            p.spin.px,
-                            p.spin.py + global_polarization,
-                            p.spin.pz,
-                        )
+                        s = np.array([p.spin.px, p.spin.py, p.spin.pz])
+                        s = s + polarization_vec
+                        # A polarization vector cannot exceed unit length
+                        mag = float(np.linalg.norm(s))
+                        if mag > 1.0:
+                            s = s / mag
+                        p.spin = SpinState(s[0], s[1], s[2])
 
             particles.extend(string_particles)
 

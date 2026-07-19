@@ -9,9 +9,9 @@ chromoelectric flux tube (string) is:
 where m_perp^2 = m_q^2 + pT^2 and kappa is the string tension.
 
 This gives rise to:
-- Exponential suppression of heavy quark flavors (s vs u,d)
+- Exponential suppression of heavy quark flavors (s vs u,d; c never)
 - Gaussian transverse momentum distribution for produced pairs
-- Spin correlations from the tunneling process
+(Spin states are assigned downstream by spin.SpinCorrelator.)
 """
 
 from __future__ import annotations
@@ -21,8 +21,9 @@ from dataclasses import dataclass
 
 from .config import SchwingerParams
 from .particles import (
-    U_QUARK, D_QUARK, S_QUARK,
-    U_ANTIQUARK, D_ANTIQUARK, S_ANTIQUARK,
+    CONSTITUENT_MASSES,
+    U_QUARK, D_QUARK, S_QUARK, C_QUARK,
+    U_ANTIQUARK, D_ANTIQUARK, S_ANTIQUARK, C_ANTIQUARK,
     ParticleData,
 )
 
@@ -34,13 +35,15 @@ GEV2_PER_FM = 0.197327  # GeV * fm -> natural units
 
 @dataclass
 class ProducedPair:
-    """A quark-antiquark pair produced via the Schwinger mechanism."""
+    """A quark-antiquark pair produced via the Schwinger mechanism.
+
+    The antiquark carries -pt_quark (transverse momentum conservation at
+    the production vertex). Spin states are assigned downstream by
+    SpinCorrelator.generate_vacuum_pair_spins.
+    """
     quark: ParticleData
     antiquark: ParticleData
-    pt_quark: np.ndarray     # (px, py) of the quark
-    pt_antiquark: np.ndarray  # (px, py) of the antiquark
-    spin_correlated: bool    # Whether this pair has vacuum spin correlation
-    spin_state: str          # "singlet" or "triplet"
+    pt_quark: np.ndarray  # (px, py) of the quark
 
 
 class SchwingerProducer:
@@ -51,11 +54,14 @@ class SchwingerProducer:
         (U_QUARK, U_ANTIQUARK),
         (D_QUARK, D_ANTIQUARK),
         (S_QUARK, S_ANTIQUARK),
+        (C_QUARK, C_ANTIQUARK),
     ]
 
     def __init__(self, params: SchwingerParams, rng: np.random.Generator):
         self.params = params
         self.rng = rng
+        # kappa in GeV^2 from the GeV/fm config value
+        self.kappa_gev2 = params.string_tension * GEV2_PER_FM
         # Precompute flavor weights from Schwinger formula
         self._flavor_weights = self._compute_flavor_weights()
         self._flavor_cumulative = np.cumsum(self._flavor_weights)
@@ -64,27 +70,30 @@ class SchwingerProducer:
     def _schwinger_weight(self, quark_mass: float) -> float:
         """Schwinger tunneling probability for a given quark mass.
 
-        P ~ exp(-pi * m_q^2 / kappa)
-
-        kappa is in GeV^2/fm, convert to GeV^2 * GeV = GeV via fm conversion.
-        Effective kappa in GeV^2: kappa * FM_TO_GEV_INV ~ 1.01 GeV/fm * 1fm = 1.01 GeV
-        But conventionally kappa ~ 1 GeV/fm and the exponent uses kappa in GeV^2:
-        P ~ exp(-pi * m_q^2 / (kappa_GeV2))
-        where kappa_GeV2 = string_tension parameter directly.
+        P ~ exp(-pi * m_q^2 / kappa),  kappa in GeV^2.
         """
-        kappa = self.params.string_tension  # GeV^2
-        return np.exp(-np.pi * quark_mass**2 / kappa)
+        return np.exp(-np.pi * quark_mass**2 / self.kappa_gev2)
 
     def _compute_flavor_weights(self) -> np.ndarray:
         """Compute relative production weights for each flavor.
 
-        Uses the configured strangeness suppression factor rather than
-        the pure Schwinger formula with bare quark masses, since the
-        effective suppression includes non-perturbative effects not
-        captured by the bare mass alone. The PYTHIA default s/u ~ 0.3.
+        Weights come from the Schwinger exponential evaluated at the
+        constituent quark masses (bare masses would give almost no
+        suppression: exp(-pi 0.095^2/0.197) = 0.87). With the defaults
+        this yields s/u ~ 0.30 — the phenomenological/PYTHIA value —
+        emerging from kappa rather than being imposed. A configured
+        strangeness_suppression overrides the derived s weight; charm is
+        always derived (~1e-17, i.e. never produced).
         """
-        # u and d are essentially equal (both light)
-        weights = [1.0, 1.0, self.params.strangeness_suppression]
+        w_u = self._schwinger_weight(CONSTITUENT_MASSES["u"])
+        weights = [
+            1.0,
+            self._schwinger_weight(CONSTITUENT_MASSES["d"]) / w_u,
+            self._schwinger_weight(CONSTITUENT_MASSES["s"]) / w_u,
+            self._schwinger_weight(CONSTITUENT_MASSES["c"]) / w_u,
+        ]
+        if self.params.strangeness_suppression is not None:
+            weights[2] = self.params.strangeness_suppression
         return np.array(weights)
 
     def flavor_ratios(self) -> dict[str, float]:
@@ -94,6 +103,7 @@ class SchwingerProducer:
             "u": w[0] / w[0],
             "d": w[1] / w[0],
             "s": w[2] / w[0],
+            "c": w[3] / w[0],
         }
 
     def select_flavor(self) -> tuple[ParticleData, ParticleData]:
@@ -109,41 +119,24 @@ class SchwingerProducer:
 
         The Schwinger mechanism gives a Gaussian pT distribution:
             dP/dpT^2 ~ exp(-pi * pT^2 / kappa)
-        which is Gaussian with sigma^2 = kappa / (2*pi).
+        i.e. sigma^2 = kappa / (2*pi) ~ (0.18 GeV)^2 — used when
+        pt_sigma is None; the tuned effective value otherwise.
         """
         sigma = self.params.pt_sigma
+        if sigma is None:
+            sigma = np.sqrt(self.kappa_gev2 / (2.0 * np.pi))
         px = self.rng.normal(0, sigma)
         py = self.rng.normal(0, sigma)
         return np.array([px, py])
-
-    def assign_spin_state(self, quark: ParticleData) -> tuple[bool, str]:
-        """Determine spin correlation state for a produced pair.
-
-        Virtual qq-bar pairs from the vacuum are produced in a spin-singlet
-        state (total S=0, antiparallel spins) due to the vacuum quantum numbers.
-        The singlet state is: |singlet> = (|up,down> - |down,up>) / sqrt(2)
-
-        For ss-bar pairs producing Lambda-Lambda-bar, this singlet correlation
-        is what generates the observable spin correlation signal.
-        """
-        is_correlated = self.rng.random() < 1.0  # Always correlated from vacuum
-        # Vacuum has J^PC = 0^++, so pairs are produced in singlet state
-        spin_state = "singlet"
-        return is_correlated, spin_state
 
     def produce_pair(self) -> ProducedPair:
         """Produce a single qq-bar pair from the vacuum."""
         quark, antiquark = self.select_flavor()
         pt_q = self.generate_transverse_momentum()
-        pt_qbar = -pt_q  # Conservation of transverse momentum at vertex
-        spin_correlated, spin_state = self.assign_spin_state(quark)
         return ProducedPair(
             quark=quark,
             antiquark=antiquark,
             pt_quark=pt_q,
-            pt_antiquark=pt_qbar,
-            spin_correlated=spin_correlated,
-            spin_state=spin_state,
         )
 
     def production_rate_vs_mass(self, masses: np.ndarray) -> np.ndarray:
@@ -151,5 +144,4 @@ class SchwingerProducer:
 
         Useful for visualization of the mass-dependent suppression.
         """
-        kappa = self.params.string_tension
-        return np.exp(-np.pi * masses**2 / kappa)
+        return np.exp(-np.pi * masses**2 / self.kappa_gev2)

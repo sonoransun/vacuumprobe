@@ -21,38 +21,48 @@ from __future__ import annotations
 import numpy as np
 from scipy import optimize
 
-from .kinematics import FourVector, delta_r, delta_phi
-from .particles import LAMBDA, LAMBDA_BAR, PROTON, ANTIPROTON, PI_MINUS, PI_PLUS
-from .spin import SpinState
+from .config import PairSpinHypothesis
+from .particles import ALPHA_LAMBDA, ALPHA_LAMBDA_BAR
 from .string_fragmentation import GeneratedParticle
 
 
 def compute_pair_spin_correlation(
     lambda1: GeneratedParticle,
     lambda2: GeneratedParticle,
+    hypothesis: PairSpinHypothesis = PairSpinHypothesis.ALIGNED,
 ) -> float:
     """Compute the intrinsic spin correlation P_{L1L2} for a Lambda pair.
 
-    For pairs from the same vacuum ss-bar fluctuation:
-        P = (P1_magnitude * P2_magnitude) * cos(angle_between_spins) / 3
-
+    Classical polarization-vector model (ALIGNED / UNCORRELATED):
+        P = (s1 . s2) / 3
     The factor 1/3 comes from averaging over the random orientation
-    of the shared spin axis relative to the measurement plane.
+    of the shared spin axis: parallel unit spins give +1/3, antiparallel
+    give -1/3, uncorrelated directions average to 0.
 
-    For parallel spins (same direction): P = |P1|*|P2|/3
-    For antiparallel: P = -|P1|*|P2|/3
-    For uncorrelated (random directions): P -> 0
+    Quantum SINGLET: the entangled |01>-|10> state anticorrelates the
+    daughters perfectly, P = -|s1||s2| — beyond the classical -1/3
+    bound. For antiparallel stored vectors s1 . s2 = -|s1||s2|, so this
+    is the dot product WITHOUT the classical 1/3 axis average — but only
+    for SAME-ORIGIN pairs: two Lambdas from different vacuum
+    fluctuations are independent product states (no joint singlet
+    exists), so combinatorial pairs always get the classical dot/3.
     """
     s1 = lambda1.spin.polarization_vector
     s2 = lambda2.spin.polarization_vector
     dot = np.dot(s1, s2)
-    return dot / 3.0
+    if hypothesis == PairSpinHypothesis.SINGLET:
+        same_origin = (lambda1.origin_pair is not None and
+                       lambda1.origin_pair == lambda2.origin_pair)
+        if same_origin:
+            return float(dot)
+    return float(dot / 3.0)
 
 
 def sample_cos_theta_star(
     lambda1: GeneratedParticle,
     lambda2: GeneratedParticle,
     rng: np.random.Generator,
+    hypothesis: PairSpinHypothesis = PairSpinHypothesis.ALIGNED,
 ) -> float:
     """Sample cos(theta*) from the pair angular distribution.
 
@@ -75,7 +85,7 @@ def sample_cos_theta_star(
     alpha2 = lam2_data.decay_channels[0].alpha
 
     # Compute the pair spin correlation
-    P = compute_pair_spin_correlation(lambda1, lambda2)
+    P = compute_pair_spin_correlation(lambda1, lambda2, hypothesis)
 
     # The effective parameter in the distribution
     aP = alpha1 * alpha2 * P
@@ -89,9 +99,33 @@ def sample_cos_theta_star(
             return cos_ts
 
 
+def cos_theta_star_from_daughters(
+    lambda1: GeneratedParticle,
+    lambda2: GeneratedParticle,
+) -> float:
+    """cos(theta*) from the actual daughter (anti)proton directions.
+
+    Each daughter baryon is boosted from the lab into its own parent's
+    rest frame; theta* is the angle between the two resulting directions.
+    This is the physical construction of the STAR observable. It samples
+    the same distribution as `sample_cos_theta_star` — for decay pdfs
+    (1/4pi)(1 + alpha_i P_i . p_hat) the joint distribution of
+    t = p_hat_1 . p_hat_2 is exactly (1/2)(1 + alpha1 alpha2 [P1.P2/3] t)
+    — but requires the parents to have been decayed (decay_mode="physical").
+    """
+    p1 = lambda1.daughters[0].boost_to_rest_frame_of(lambda1.momentum)
+    p2 = lambda2.daughters[0].boost_to_rest_frame_of(lambda2.momentum)
+    v1, v2 = p1.p3, p2.p3
+    n1 = np.linalg.norm(v1)
+    n2 = np.linalg.norm(v2)
+    if n1 < 1e-12 or n2 < 1e-12:
+        return 0.0
+    return float(np.clip(np.dot(v1, v2) / (n1 * n2), -1.0, 1.0))
+
+
 def extract_polarization(cos_theta_star_values: np.ndarray,
-                         alpha1: float = 0.747,
-                         alpha2: float = -0.757,
+                         alpha1: float = ALPHA_LAMBDA,
+                         alpha2: float = ALPHA_LAMBDA_BAR,
                          n_bins: int = 20) -> tuple[float, float]:
     """Extract P_{Lambda1,Lambda2} from the cos(theta*) distribution.
 

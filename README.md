@@ -16,7 +16,7 @@ When high-energy particles collide, the strong color force stretches a chromoele
 
     P ~ exp(-pi * m_perp^2 / kappa)
 
-where `m_perp = sqrt(m_q^2 + pT^2)` is the transverse mass and `kappa ~ 0.2 GeV^2/fm` is the string tension. This exponentially suppresses heavier flavors: strange quarks (m_s ~ 95 MeV) are produced ~3x less often than up or down quarks, while charm quarks (m_c ~ 1.27 GeV) are suppressed by ~10 orders of magnitude.
+where `m_perp = sqrt(m_q^2 + pT^2)` is the transverse mass and `kappa ~ 1 GeV/fm ~ 0.2 GeV^2` is the string tension. The simulation evaluates this exponential with effective *constituent* quark masses (u,d ~ 330 MeV, s ~ 430 MeV) — bare masses would give almost no suppression — so the phenomenological strangeness suppression s/u ~ 0.3 *emerges* from kappa rather than being imposed. Charm (constituent ~1.6 GeV) comes out suppressed by ~17 orders of magnitude, i.e. never produced from the vacuum.
 
 ### Lund string fragmentation
 
@@ -36,11 +36,11 @@ This means the strange quark carries 100% of the Lambda's spin. When a spin-corr
 
 ### Feed-down depolarization
 
-Not all reconstructed Lambdas are produced directly. About 89% come from the electromagnetic decay Sigma0 -> Lambda + gamma, which partially depolarizes the Lambda. The depolarization factor is 1/3, meaning feed-down Lambdas retain only one-third of the parent Sigma0 polarization. This dilutes the observable spin correlation signal.
+Not all reconstructed Lambdas are produced directly: some come from the electromagnetic decay Sigma0 -> Lambda + gamma. The full spin-transfer chain is s -> Sigma0 (SU(6) coefficient -1/3) followed by the M1 decay Sigma0 -> Lambda gamma (transfer -1/3), so a feed-down Lambda retains only +1/9 of the s-quark polarization. The simulation applies this factor per feed-down Lambda, with the feed-down fraction set by `feeddown_fraction` (default 0.25, from the produced Sigma0/Lambda ratio of about 1/3). Larger feed-down rapidly dilutes the pair correlation — it enters squared, P = ((1 - f_fd) + f_fd/9)^2 / 3 — so at the 89% figure sometimes quoted for inclusive samples the maximum observable correlation would be only 0.015, far below the STAR measurement.
 
 ### Quantum decoherence
 
-The spin correlation between Lambda-Lambda-bar pairs is strongest when the pair emerges close together in phase space (small angular separation Delta_R). At larger separations, the correlation vanishes, consistent with quantum decoherence during hadronization. The STAR collaboration observed this effect by measuring the correlation as a function of Delta_R = sqrt(Delta_y^2 + Delta_phi^2).
+The spin correlation between Lambda-Lambda-bar pairs is strongest when the pair emerges close together in phase space (small angular separation Delta_R). At larger separations, the correlation vanishes, consistent with quantum decoherence during hadronization. The STAR collaboration observed this effect by measuring the correlation as a function of Delta_R = sqrt(Delta_y^2 + Delta_phi^2). The simulation applies Gaussian decoherence at generation time: each pair's spins are scaled so the pair correlation carries a factor exp(-Delta_R^2 / 2 sigma^2) evaluated at the pair's actual separation. The measured P(Delta_R) falloff is therefore the product of this intrinsic decoherence and the combinatorial dilution from cross-pair backgrounds.
 
 ### The STAR measurement
 
@@ -70,15 +70,15 @@ config -> particles/kinematics -> schwinger/spin -> string_fragmentation
 
 | Module | Physics implemented |
 |--------|--------------------|
-| `particles.py` | PDG particle data: masses, quantum numbers, decay channels for quarks, mesons (pi, K), and baryons (Lambda, Sigma0, proton) |
-| `kinematics.py` | Relativistic four-vectors, Lorentz boosts, two-body decay (isotropic and polarized with parity-violating angular distributions) |
-| `config.py` | All tunable physics parameters: string tension, strangeness suppression, Lund a/b, spin decoherence scale, feed-down fraction, analysis cuts |
-| `schwinger.py` | Schwinger tunneling pair production from the chromoelectric flux tube with flavor selection, transverse momentum, and spin state assignment |
-| `spin.py` | Spin-1/2 density formalism: vacuum pair alignment (triplet state), SU(6) spin transfer to Lambda, Sigma0 feed-down depolarization, Gaussian decoherence |
-| `string_fragmentation.py` | Lund string breaking with meson and baryon (diquark) production; Lambda-Lambda-bar pair kinematics preserving same-origin proximity |
-| `collisions.py` | Event generation for p+p, e+e-, and heavy-ion collisions with appropriate string multiplicities and collective effects |
-| `observables.py` | cos(theta\*) sampling from the correlated pair angular distribution; P extraction via curve fit to the linear distribution |
-| `analysis.py` | STAR-style analysis chain: kinematic cuts (pT, rapidity), pair finding, short/long-range classification, signal extraction using MC truth |
+| `particles.py` | PDG particle data: masses, quantum numbers, decay channels, weak-decay alphas, and the constituent masses used in the Schwinger weight |
+| `kinematics.py` | Relativistic four-vectors, Lorentz boosts, two-body decay (isotropic, and polarized with the parity-violating 1 + alpha P cos(theta) distribution — used to decay every Lambda) |
+| `config.py` | All tunable physics parameters: string tension, Lund a/b, fragmentation/baryon-pair kinematics, spin decoherence scale, feed-down fraction, analysis cuts |
+| `schwinger.py` | Schwinger tunneling pair production: flavor weights derived from exp(-pi m^2/kappa) at constituent masses (u, d, s, c), transverse momentum |
+| `spin.py` | Polarization-vector formalism: vacuum pair alignment (triplet state), SU(6) spin transfer to Lambda, per-instance Sigma0 depolarization, pair-level Gaussian decoherence |
+| `string_fragmentation.py` | Lund string breaking with meson and baryon (diquark) production; collimated Lambda-Lambda-bar pair kinematics placing same-origin pairs at small Delta_R |
+| `collisions.py` | Event generation for p+p, e+e-, and heavy-ion collisions (impact-parameter-sampled centrality and vorticity polarization); polarized Lambda -> p pi decay pass |
+| `observables.py` | cos(theta\*) from boosted daughter protons (physical mode) or sampled from the analytic pair distribution (truth mode); P extraction via curve fit |
+| `analysis.py` | STAR-style analysis chain: kinematic cuts (pT, rapidity), pair finding for LLbar + same-sign controls, short/long-range classification, MC-truth signal extraction |
 | `visualization.py` | Publication-quality matplotlib plots for all physics observables and model components |
 
 ## Usage
@@ -99,6 +99,11 @@ python -m vacuumprobe schwinger
 
 # Full analysis with all systems and all plots
 python run_analysis.py
+
+# Exploratory studies (see the Studies section below)
+python -m vacuumprobe study --list
+python -m vacuumprobe study hypothesis
+python -m vacuumprobe study all            # everything, ~5-10 minutes
 ```
 
 ## Output guide
@@ -109,15 +114,15 @@ python run_analysis.py
 |------|---------------|------------------|
 | `schwinger_rates.png` | Pair production probability vs quark mass | Exponential suppression: u,d are copious; s is suppressed ~3x; c is negligible |
 | `lund_fragmentation.png` | Fragmentation function f(z) for several m_perp | Higher m_perp shifts the peak to larger z (heavier hadrons carry more momentum) |
-| `feeddown_depolarization.png` | Lambda sample composition and signal dilution curve | Left bar chart shows 89% feed-down; right curve shows how P drops from 1/3 toward zero with increasing feed-down |
-| `decoherence_model.png` | Theoretical decoherence curves with data overlay | Three P_0 values shown; correlation falls as exp(-DR^2/2sigma^2) |
+| `feeddown_depolarization.png` | Lambda sample composition and signal dilution curve | Left bar chart shows the configured feed-down fraction (default 25%); right curve shows how P drops from 1/3 toward zero with increasing feed-down |
+| `decoherence_model.png` | The decoherence model the generator applies, against the measured points | Intrinsic curve (1/3)E[f1f2]D(DR); multiplying by the measured signal fraction should reproduce the inclusive simulation points (closure) |
 
 ### Per-collision-system plots (generated for each of pp_200, pp_510, ee_91, auau_200)
 
 | File pattern | What it shows | What to look for |
 |-------------|---------------|-------------------|
-| `*_angular_dist_LLbar.png` | cos(theta\*) distribution for short-range and long-range pairs | A negative slope (for LLbar) means positive P; red band shows fit uncertainty; flat = no correlation |
-| `*_P_vs_deltaR.png` | Spin correlation vs pair separation Delta_R | Signal strongest at small Delta_R, vanishing at large; STAR data point in red; dashed curve is decoherence fit |
+| `*_angular_dist_{LLbar,LL,LbarLbar}.png` | cos(theta\*) distribution for short-range and long-range pairs, per pair type | A negative slope (for LLbar) means positive P; red band shows fit uncertainty. LL and LbarLbar are pure-combinatorial control channels — expect flat |
+| `*_P_vs_deltaR.png` | Spin correlation vs pair separation Delta_R, with the same-sign controls overlaid | Signal strongest at small Delta_R, vanishing at large; STAR data point in red; dashed curve is decoherence fit; open markers (controls) should sit at zero |
 | `*_kinematics.png` | Lambda pT, rapidity, and event multiplicity | Gray shading shows regions outside STAR acceptance cuts |
 | `*_signal_extraction.png` | MC-truth decomposition of signal vs combinatorial pairs | Left: same-origin (green) vs combinatorial (red dashed); right: signal fraction enrichment at small Delta_R |
 
@@ -131,14 +136,36 @@ python run_analysis.py
 
 | Parameter | Default | Controls |
 |-----------|---------|----------|
-| `string_tension` | 0.2 GeV^2/fm | Schwinger tunneling rate; higher = more pair production |
-| `strangeness_suppression` | 0.3 | s/u production ratio; lower = fewer Lambda pairs |
+| `schwinger.string_tension` | 1.0 GeV/fm | Schwinger tunneling rate (0.197 GeV^2); sets the derived flavor suppression |
+| `schwinger.strangeness_suppression` | None (derived ~0.30) | s/u production ratio; None derives it from the Schwinger exponential at constituent masses |
+| `schwinger.pt_sigma` | 0.32 GeV | Produced-quark pT width; None derives sqrt(kappa/2pi) ~ 0.18 |
 | `lund.a` | 0.68 | Soft hadron suppression in fragmentation |
 | `lund.b` | 0.98 GeV^-2 | Hard hadron suppression in fragmentation |
-| `feeddown_fraction` | 0.89 | Fraction of Lambdas from Sigma0 decay |
-| `sigma0_depolarization` | 1/3 | Spin dilution factor per feed-down Lambda |
-| `decoherence_scale` | 0.80 | Gaussian width (in Delta_R) for spin decoherence |
-| `vacuum_spin_correlation` | 1.0 | Fraction of ss-bar pairs with aligned spins |
+| `fragmentation.diquark_prob` | 0.15 | Baryon-pair probability per string break (Lambda yield vs combinatorial purity) |
+| `fragmentation.strange_baryon_prob` | 0.45 | Lambda/Sigma vs proton when a diquark fires |
+| `fragmentation.pair_pt_sigma` | 1.6 GeV | Common transverse boost of the pair system; main lever for the short-range signal fraction |
+| `fragmentation.pair_mass_excess_scale` | 0.15 GeV | Pair invariant mass above threshold (relative momentum) |
+| `fragmentation.pair_rapidity_width` | 0.5 | Pair-system rapidity width at 200 GeV (grows ~ln sqrt_s) |
+| `spin.decay_mode` | "physical" | Real polarized Lambda decays vs analytic truth-P sampling |
+| `spin.feeddown_fraction` | 0.25 | Fraction of Lambdas from Sigma0 decay |
+| `spin.sigma0_depolarization` | 1/9 | Net s->Sigma0->Lambda spin transfer per feed-down Lambda ((-1/3) x (-1/3)) |
+| `spin.decoherence_scale` | 0.80 | Gaussian width (in Delta_R) for pair spin decoherence |
+| `spin.vacuum_spin_correlation` | 1.0 | Fraction of ss-bar pairs with aligned spins |
+
+## Exploratory studies
+
+`python -m vacuumprobe study <name>` runs self-contained physics studies; each writes `output/studies/<name>.png` plus a JSON record of every number on the plot. Tier-1 studies share one "maximum information" base run and replay it under different spin-side parameters (spins never feed back into kinematics, so a parameter point costs milliseconds instead of a re-simulation); tier-2 studies add regeneration sweeps.
+
+| Study | Tier | Question it answers |
+|-------|------|---------------------|
+| `hypothesis` | 1 | What would STAR have seen if the vacuum produced quantum singlets (P = -1), classical antiparallel pairs (P = -1/3), or uncorrelated spins — instead of aligned pairs? The sign of the slope discriminates unambiguously, and the quantum-vs-classical singlet gap is a Bell-type distinction. |
+| `sensitivity` | 1 | Which parameters dominate the measured signal: 1D scans in feed-down, correlated fraction and decoherence scale (Monte Carlo points on exact analytic curves), plus the chi^2 region of (feed-down x decoherence) values compatible with STAR's 0.181 +/- 0.041. |
+| `projection` | 1 | How many pairs/events establish P = 0.18 at 3 sigma / 5 sigma? Bootstrap error scaling against the analytic 3.06/sqrt(N) law. |
+| `feeddown_anatomy` | 1 | How the Sigma0-chain spin transfer propagates: pair classes P-P/P-F/F-F with correlations (1/3), (1/3)d, (1/3)d^2 for the chain factor d = 1/9, whose weighted sum reproduces `expected_correlation_su6` to ~1%. |
+| `centrality` | 1 | Where multiplicity kills the signal: the same-origin correlation is intact at every centrality, but the signal fraction collapses ~1/N and the inclusive P drowns — why STAR used p+p, not Au+Au. |
+| `decoherence_closure` | 2 | Can the standard Gaussian fit to P(Delta_R) recover an injected decoherence scale? Only at small sigma: at large sigma the fit saturates because it starts measuring the signal-fraction falloff instead — the two effects are degenerate in the inclusive observable. |
+| `energy_scan` | 2 | pp yields, purity and signal from 62.4 to 900 GeV (energy enters via string count and rapidity width). |
+| `flavor_hierarchy` | 2 | The Schwinger flavor hierarchy with bare vs constituent masses: bare masses give s/u = 0.87 (no suppression!) — the textbook story requires constituent masses, where s/u = 0.30 emerges and charm lands at 1e-17. |
 
 ## References
 

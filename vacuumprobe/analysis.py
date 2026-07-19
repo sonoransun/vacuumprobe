@@ -15,12 +15,23 @@ import numpy as np
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .config import AnalysisCuts, SimulationConfig
+from .config import SimulationConfig
 from .collisions import CollisionEvent
 from .kinematics import delta_r, delta_phi
-from .observables import sample_cos_theta_star, extract_polarization
-from .particles import LAMBDA, LAMBDA_BAR
+from .observables import (
+    cos_theta_star_from_daughters,
+    extract_polarization,
+    sample_cos_theta_star,
+)
+from .particles import ALPHA_LAMBDA, ALPHA_LAMBDA_BAR
+from .spin import expected_correlation_su6, expected_correlation_burkardt_jaffe
 from .string_fragmentation import GeneratedParticle
+
+
+def _is_same_origin(p: "PairInfo") -> bool:
+    """MC truth: both particles came from the same Schwinger pair."""
+    return (p.lambda1.origin_pair is not None and
+            p.lambda1.origin_pair == p.lambda2.origin_pair)
 
 
 @dataclass
@@ -61,8 +72,10 @@ class AnalysisResult:
     delta_r_bins: Optional[np.ndarray] = None
     P_vs_delta_r: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
 
-    # Signal fraction vs Delta_R (for signal extraction plot)
-    signal_fraction_vs_dr: Optional[tuple[np.ndarray, np.ndarray]] = None
+    # Signal fraction vs Delta_R per pair type (for signal extraction plot)
+    signal_fraction_vs_dr: dict[str, tuple[np.ndarray, np.ndarray]] = field(
+        default_factory=dict
+    )
 
     # Particle kinematics
     lambda_pt: np.ndarray = field(default_factory=lambda: np.array([]))
@@ -75,9 +88,13 @@ class SpinCorrelationAnalyzer:
 
     PAIR_TYPES = ["LLbar", "LL", "LbarLbar"]
 
-    def __init__(self, config: SimulationConfig):
+    def __init__(self, config: SimulationConfig,
+                 dr_max: float = 3.0, n_dr_bins: int = 6):
         self.config = config
         self.cuts = config.cuts
+        self.dr_max = dr_max
+        self.n_dr_bins = n_dr_bins
+        # Only consumed in truth decay mode (cos theta* sampling)
         self.rng = np.random.default_rng(config.random_seed)
 
     def passes_cuts(self, particle: GeneratedParticle) -> bool:
@@ -127,6 +144,17 @@ class SpinCorrelationAnalyzer:
         # Collect all pairs
         all_pairs: dict[str, list[PairInfo]] = {pt: [] for pt in self.PAIR_TYPES}
 
+        # In "physical" mode the observable comes from the stored decay
+        # daughters and the analyzer consumes no randomness at all.
+        use_daughters = self.config.spin.decay_mode == "physical"
+
+        hypothesis = self.config.spin.pair_spin_hypothesis
+
+        def _cos_theta_star(p1: GeneratedParticle, p2: GeneratedParticle) -> float:
+            if use_daughters:
+                return cos_theta_star_from_daughters(p1, p2)
+            return sample_cos_theta_star(p1, p2, self.rng, hypothesis)
+
         # Collect Lambda kinematics
         all_lambda_pt = []
         all_lambda_y = []
@@ -150,7 +178,7 @@ class SpinCorrelationAnalyzer:
             for lam in lambdas:
                 for lbar in lambda_bars:
                     is_short, dy, dphi, dr = self.classify_pair(lam, lbar)
-                    cts = sample_cos_theta_star(lam, lbar, self.rng)
+                    cts = _cos_theta_star(lam, lbar)
                     all_pairs["LLbar"].append(PairInfo(
                         lambda1=lam, lambda2=lbar,
                         pair_type="LLbar",
@@ -165,7 +193,7 @@ class SpinCorrelationAnalyzer:
                     is_short, dy, dphi, dr = self.classify_pair(
                         lambdas[i], lambdas[j]
                     )
-                    cts = sample_cos_theta_star(lambdas[i], lambdas[j], self.rng)
+                    cts = _cos_theta_star(lambdas[i], lambdas[j])
                     all_pairs["LL"].append(PairInfo(
                         lambda1=lambdas[i], lambda2=lambdas[j],
                         pair_type="LL",
@@ -180,9 +208,7 @@ class SpinCorrelationAnalyzer:
                     is_short, dy, dphi, dr = self.classify_pair(
                         lambda_bars[i], lambda_bars[j]
                     )
-                    cts = sample_cos_theta_star(
-                        lambda_bars[i], lambda_bars[j], self.rng
-                    )
+                    cts = _cos_theta_star(lambda_bars[i], lambda_bars[j])
                     all_pairs["LbarLbar"].append(PairInfo(
                         lambda1=lambda_bars[i], lambda2=lambda_bars[j],
                         pair_type="LbarLbar",
@@ -202,11 +228,11 @@ class SpinCorrelationAnalyzer:
 
             # Determine alpha values based on pair type
             if pt == "LLbar":
-                a1, a2 = 0.747, -0.757
+                a1, a2 = ALPHA_LAMBDA, ALPHA_LAMBDA_BAR
             elif pt == "LL":
-                a1, a2 = 0.747, 0.747
+                a1, a2 = ALPHA_LAMBDA, ALPHA_LAMBDA
             else:
-                a1, a2 = -0.757, -0.757
+                a1, a2 = ALPHA_LAMBDA_BAR, ALPHA_LAMBDA_BAR
 
             # Short-range: all pairs
             short_pairs = [p for p in pairs if p.is_short_range]
@@ -220,31 +246,29 @@ class SpinCorrelationAnalyzer:
                 result.P_short[pt] = (0.0, 1.0)
 
             # Signal extraction: same-origin pairs only (Monte Carlo truth)
-            # This mimics the STAR two-component signal extraction
-            if pt == "LLbar":
-                def _is_same_origin(p):
-                    return (p.lambda1.origin_pair is not None and
-                            p.lambda1.origin_pair == p.lambda2.origin_pair)
+            # This mimics the STAR two-component signal extraction. For the
+            # same-sign control channels (LL, LbarLbar) each vacuum pair
+            # yields exactly one Lambda and one Lambda-bar, so f_sig is 0
+            # by construction and P is purely combinatorial.
+            signal_short = [p for p in short_pairs if _is_same_origin(p)]
+            bkg_short = [p for p in short_pairs if not _is_same_origin(p)]
+            signal_cts = np.array([p.cos_theta_star for p in signal_short])
+            bkg_cts = np.array([p.cos_theta_star for p in bkg_short])
+            n_signal = len(signal_cts)
+            n_total = len(short_cts)
+            f_sig = n_signal / n_total if n_total > 0 else 0
+            result.signal_fraction_short[pt] = f_sig
 
-                signal_short = [p for p in short_pairs if _is_same_origin(p)]
-                bkg_short = [p for p in short_pairs if not _is_same_origin(p)]
-                signal_cts = np.array([p.cos_theta_star for p in signal_short])
-                bkg_cts = np.array([p.cos_theta_star for p in bkg_short])
-                n_signal = len(signal_cts)
-                n_total = len(short_cts)
-                f_sig = n_signal / n_total if n_total > 0 else 0
-                result.signal_fraction_short[pt] = f_sig
+            # Store split distributions for signal extraction plot
+            result.cos_theta_short[f"{pt}_signal"] = signal_cts
+            result.cos_theta_short[f"{pt}_background"] = bkg_cts
 
-                # Store split distributions for signal extraction plot
-                result.cos_theta_short[f"{pt}_signal"] = signal_cts
-                result.cos_theta_short[f"{pt}_background"] = bkg_cts
-
-                if n_signal > 10:
-                    result.P_signal_short[pt] = extract_polarization(
-                        signal_cts, a1, a2
-                    )
-                else:
-                    result.P_signal_short[pt] = (0.0, 1.0)
+            if n_signal > 10:
+                result.P_signal_short[pt] = extract_polarization(
+                    signal_cts, a1, a2
+                )
+            else:
+                result.P_signal_short[pt] = (0.0, 1.0)
 
             # Long-range: all pairs
             long_cts = np.array([
@@ -258,13 +282,14 @@ class SpinCorrelationAnalyzer:
                 result.cos_theta_long[pt] = long_cts
                 result.P_long[pt] = (0.0, 1.0)
 
-            # P vs Delta_R for LLbar
-            if pt == "LLbar" and len(pairs) > 20:
+            # P vs Delta_R (all pair types; same-sign channels are the
+            # null controls)
+            if len(pairs) > 20:
                 dr_values = np.array([p.delta_r_val for p in pairs])
                 cts_values = np.array([p.cos_theta_star for p in pairs])
 
                 # Bin in Delta_R
-                dr_edges = np.linspace(0, 3.0, 7)
+                dr_edges = np.linspace(0, self.dr_max, self.n_dr_bins + 1)
                 dr_centers = 0.5 * (dr_edges[:-1] + dr_edges[1:])
                 p_values = []
                 p_errors = []
@@ -289,7 +314,7 @@ class SpinCorrelationAnalyzer:
                     n_tot = mask.sum()
                     n_sig = (mask & is_same).sum()
                     sf_vals.append(n_sig / n_tot if n_tot > 0 else 0)
-                result.signal_fraction_vs_dr = (dr_centers, np.array(sf_vals))
+                result.signal_fraction_vs_dr[pt] = (dr_centers, np.array(sf_vals))
 
         return result
 
@@ -323,23 +348,44 @@ class SpinCorrelationAnalyzer:
                 f"  {pt:>12s} | {p_s:>8.3f} ± {e_s:<8.3f} | {p_l:>8.3f} ± {e_l:<8.3f}"
             )
 
-        # Signal extraction results for LLbar
-        if "LLbar" in result.P_signal_short:
-            p_sig, e_sig = result.P_signal_short["LLbar"]
-            f_sig = result.signal_fraction_short.get("LLbar", 0)
+        # Signal extraction results (MC truth, short-range)
+        if result.P_signal_short:
             lines.extend([
                 "",
-                "  Signal extraction (same-origin LLbar pairs, short-range):",
-                f"    Signal fraction:  {f_sig:.3f}",
-                f"    P_signal:         {p_sig:.3f} ± {e_sig:.3f}",
+                "  Signal extraction (same-origin pairs, short-range):",
             ])
+            for pt in self.PAIR_TYPES:
+                if pt in result.P_signal_short:
+                    p_sig, e_sig = result.P_signal_short[pt]
+                    f_sig = result.signal_fraction_short.get(pt, 0)
+                    lines.append(
+                        f"    {pt:>12s}: f_sig = {f_sig:.3f}   "
+                        f"P_signal = {p_sig:+.3f} ± {e_sig:.3f}"
+                    )
+            lines.append(
+                "    (Same-sign LL/LbarLbar are pure-combinatorial controls:"
+            )
+            lines.append(
+                "     each vacuum pair yields one Lambda and one Lambda-bar,"
+                " so f_sig = 0.)"
+            )
 
+        # Model predictions evaluated at this configuration's feed-down
+        # treatment. (The STAR paper quotes SU(6) = 0.096 ± 0.004 and
+        # Burkardt-Jaffe = 0.015 ± 0.002 with its own feed-down accounting.)
+        p_su6 = expected_correlation_su6(
+            self.config.spin.feeddown_fraction,
+            self.config.spin.sigma0_depolarization,
+        )
+        p_bj = expected_correlation_burkardt_jaffe(
+            self.config.spin.feeddown_fraction,
+        )
         lines.extend([
             "",
             "  Reference values:",
             "    STAR data (LLbar, short): 0.181 ± 0.035 (stat) ± 0.022 (sys)",
-            "    SU(6) prediction:         0.096 ± 0.004",
-            "    Burkardt-Jaffe prediction: 0.015 ± 0.002",
+            f"    SU(6) model (this config):           {p_su6:.3f}",
+            f"    Burkardt-Jaffe model (this config):  {p_bj:.3f}",
             f"={'=' * 60}",
         ])
 

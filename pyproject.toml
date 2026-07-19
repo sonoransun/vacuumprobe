@@ -2,9 +2,10 @@
 name = "vacuumprobe"
 version = "0.1.0"
 description = "Simulation of virtual quark-antiquark pair liberation from the QCD vacuum"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = [
-    "numpy>=1.24",
+    "numpy>=2.0",
     "scipy>=1.10",
     "matplotlib>=3.7",
 ]

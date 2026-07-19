@@ -7,15 +7,15 @@ from __future__ import annotations
 
 import numpy as np
 import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
 from matplotlib.figure import Figure
-from matplotlib.patches import FancyBboxPatch
 from pathlib import Path
 from typing import Optional
 
 from .analysis import AnalysisResult
 from .observables import angular_distribution_histogram
+from .particles import ALPHA_LAMBDA, ALPHA_LAMBDA_BAR
 from .schwinger import SchwingerProducer
+from .spin import expected_correlation_su6
 from .config import SchwingerParams, LundParams, SpinParams
 
 # ── Global style constants ──────────────────────────────────────────────
@@ -66,13 +66,13 @@ def plot_angular_distribution(result: AnalysisResult,
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5.5))
 
     if pair_type == "LLbar":
-        alpha_prod = 0.747 * (-0.757)
+        alpha_prod = ALPHA_LAMBDA * ALPHA_LAMBDA_BAR
         tex = r"$\Lambda\bar{\Lambda}$"
     elif pair_type == "LL":
-        alpha_prod = 0.747 * 0.747
+        alpha_prod = ALPHA_LAMBDA * ALPHA_LAMBDA
         tex = r"$\Lambda\Lambda$"
     else:
-        alpha_prod = (-0.757) * (-0.757)
+        alpha_prod = ALPHA_LAMBDA_BAR * ALPHA_LAMBDA_BAR
         tex = r"$\bar{\Lambda}\bar{\Lambda}$"
 
     for ax, (label, data_key, p_key) in zip(
@@ -156,7 +156,18 @@ def plot_correlation_vs_separation(result: AnalysisResult,
         P_vals, P_errs = result.P_vs_delta_r[pair_type]
 
         ax.errorbar(dr, P_vals, yerr=P_errs, fmt="ko", markersize=7,
-                    capsize=4, capthick=1.3, zorder=4, label="Simulation")
+                    capsize=4, capthick=1.3, zorder=4,
+                    label=r"$\Lambda\bar{\Lambda}$ (signal channel)")
+
+        # Same-sign control channels: purely combinatorial, expected flat 0
+        controls = [("LL", "s", r"$\Lambda\Lambda$ control"),
+                    ("LbarLbar", "^", r"$\bar{\Lambda}\bar{\Lambda}$ control")]
+        for ctrl, marker, lab in controls:
+            if ctrl in result.P_vs_delta_r:
+                Pc, Ec = result.P_vs_delta_r[ctrl]
+                ax.errorbar(dr, Pc, yerr=Ec, fmt=marker, markersize=6,
+                            markerfacecolor="none", color="0.45",
+                            capsize=3, zorder=3, label=lab)
 
         # Decoherence fit: P(DR) = P0 * exp(-DR^2 / (2*s^2))
         from scipy.optimize import curve_fit
@@ -182,8 +193,9 @@ def plot_correlation_vs_separation(result: AnalysisResult,
         ax.axhline(0, color="0.55", ls="--", lw=0.8)
         ax.axhline(1 / 3, color="royalblue", ls=":", lw=1.2, alpha=0.6,
                     label=r"$P = 1/3$ (fully aligned)")
-        ax.axhline(0.096, color="seagreen", ls=":", lw=1.2, alpha=0.6,
-                    label="SU(6) prediction (0.096)")
+        p_su6 = expected_correlation_su6()
+        ax.axhline(p_su6, color="seagreen", ls=":", lw=1.2, alpha=0.6,
+                    label=f"SU(6) model ({p_su6:.3f})")
 
         # STAR data point
         ax.errorbar([0.3], [0.181], yerr=[0.041], fmt="rs", markersize=9,
@@ -222,43 +234,52 @@ def plot_schwinger_rates(params: Optional[SchwingerParams] = None,
 
     fig, ax = plt.subplots(figsize=(9, 6))
 
-    masses = np.linspace(0, 1.5, 300)
+    masses = np.linspace(0, 1.8, 400)
     rng = np.random.default_rng(0)
     producer = SchwingerProducer(params, rng)
     rates = producer.production_rate_vs_mass(masses)
 
     ax.semilogy(masses * 1000, rates, color="#1f77b4", linewidth=2.5)
 
-    # Quark markers with consistent colors
+    # Quark markers at the constituent masses that actually drive the
+    # flavor weights (bare/current masses annotated for reference).
+    from .particles import CONSTITUENT_MASSES
     quark_info = [
-        ("u", 2.2, "#e41a1c", "o"),
-        ("d", 4.7, "#377eb8", "s"),
-        ("s", 95, "#984ea3", "D"),
-        ("c", 1270, "#ff7f00", "^"),
+        ("u, d", CONSTITUENT_MASSES["u"], "#e41a1c", "o", "bare 2-5 MeV"),
+        ("s", CONSTITUENT_MASSES["s"], "#984ea3", "D", "bare 95 MeV"),
+        ("c", CONSTITUENT_MASSES["c"], "#ff7f00", "^", "bare 1270 MeV"),
     ]
-    for name, mass_mev, color, marker in quark_info:
-        mass_gev = mass_mev / 1000
+    # Ratios from the ACTUAL flavor weights (respects a configured
+    # strangeness_suppression override); markers sit on the exponential.
+    actual = producer.flavor_ratios()
+    for name, mass_gev, color, marker, bare in quark_info:
+        mass_mev = mass_gev * 1000
         rate = producer.production_rate_vs_mass(np.array([mass_gev]))[0]
-        if rate > 1e-20:
-            ax.plot(mass_mev, rate, marker=marker, color=color, markersize=11,
-                    markeredgecolor="k", markeredgewidth=0.8, zorder=5)
-            ax.annotate(f"  {name}  ({mass_mev} MeV)",
-                        (mass_mev, rate), fontsize=11, fontweight="bold",
-                        color=color, va="center")
-            ax.axvline(mass_mev, color=color, ls=":", lw=0.7, alpha=0.4)
+        ax.plot(mass_mev, rate, marker=marker, color=color, markersize=11,
+                markeredgecolor="k", markeredgewidth=0.8, zorder=5)
+        ratio = actual[name.split(",")[0]]
+        ratio_txt = (f"{name}/u = {ratio:.2f}" if ratio > 1e-3
+                     else f"{name}/u $\\approx$ {ratio:.0e}")
+        ax.annotate(f"  {name}  ({mass_mev:.0f} MeV, {bare})\n  {ratio_txt}",
+                    (mass_mev, rate), fontsize=10, fontweight="bold",
+                    color=color, va="bottom")
+        ax.axvline(mass_mev, color=color, ls=":", lw=0.7, alpha=0.4)
 
     # Formula inset box
+    kappa_gev2 = producer.kappa_gev2
     box_text = (r"$P \;\sim\; \exp\!\left(-\frac{\pi\, m_q^{\,2}}{\kappa}\right)$"
                 "\n\n"
-                f"$\\kappa = {params.string_tension}$ GeV$^2$/fm")
+                f"$\\kappa = {params.string_tension}$ GeV/fm"
+                f" $= {kappa_gev2:.3f}$ GeV$^2$")
     props = dict(boxstyle="round,pad=0.6", facecolor="white",
                  edgecolor="0.7", alpha=0.95)
-    ax.text(0.97, 0.97, box_text, transform=ax.transAxes, fontsize=13,
-            va="top", ha="right", bbox=props)
+    ax.text(0.5, 0.35, box_text, transform=ax.transAxes, fontsize=13,
+            va="top", ha="center", bbox=props)
 
-    _style_ax(ax, r"Quark mass (MeV/$c^2$)", "Relative production rate",
+    _style_ax(ax, r"Constituent quark mass (MeV/$c^2$)",
+              "Relative production rate",
               "Schwinger mechanism: quark-antiquark pair production")
-    ax.set_ylim(bottom=1e-15)
+    ax.set_ylim(bottom=1e-19)
     fig.tight_layout()
     _save(fig, output_path)
     return fig
@@ -295,8 +316,9 @@ def plot_collision_comparison(results: dict[str, AnalysisResult],
     ax1.axhline(0, color="0.55", ls="--", lw=0.8)
     ax1.axhline(0.181, color="orange", ls=":", lw=1.4,
                 label="STAR (0.181)")
-    ax1.axhline(0.096, color="purple", ls=":", lw=1.4,
-                label="SU(6) (0.096)")
+    p_su6 = expected_correlation_su6()
+    ax1.axhline(p_su6, color="purple", ls=":", lw=1.4,
+                label=f"SU(6) ({p_su6:.3f})")
     _style_ax(ax1, ylabel=r"$P_{\Lambda\bar{\Lambda}}$ (short-range)",
               title="Short-range spin correlation")
     ax1.set_xticks([])
@@ -469,11 +491,15 @@ def plot_lund_fragmentation(lund_params: Optional[LundParams] = None,
 def plot_spin_decoherence_model(spin_params: Optional[SpinParams] = None,
                                 result: Optional[AnalysisResult] = None,
                                 output_path: Optional[Path] = None) -> Figure:
-    """Theoretical decoherence curve overlaid with simulation data.
+    """The decoherence model that the generator actually applies.
 
-    During hadronization the spin correlation between the Lambda pair
-    degrades with their angular separation Delta_R.  The model assumes
-    Gaussian decoherence: P(DR) = P_0 exp(-DR^2 / 2 sigma^2).
+    Same-origin pairs are produced with intrinsic correlation
+        P(DR) = (1/3) * E[f1 f2] * exp(-DR^2 / 2 sigma^2)
+    where E[f1 f2] = ((1 - f_fd) + f_fd * depol)^2 is the feed-down
+    dilution. The inclusive measurement is further diluted by the
+    combinatorial signal fraction f_sig(DR); when a simulation result is
+    supplied, the full model prediction P_intrinsic(DR) * f_sig(DR) is
+    drawn against the measured points — a closure comparison.
     """
     if spin_params is None:
         spin_params = SpinParams()
@@ -482,25 +508,32 @@ def plot_spin_decoherence_model(spin_params: Optional[SpinParams] = None,
 
     dr = np.linspace(0, 4, 300)
     scale = spin_params.decoherence_scale
-    P0_vals = [1 / 3, 0.181, 0.096]
-    labels = [r"$P_0 = 1/3$ (full alignment)",
-              r"$P_0 = 0.181$ (STAR measured)",
-              r"$P_0 = 0.096$ (SU(6) prediction)"]
-    colors = ["royalblue", "darkorange", "seagreen"]
-    styles = ["-", "--", ":"]
+    f_fd = spin_params.feeddown_fraction
+    depol = spin_params.sigma0_depolarization
+    f_eff2 = ((1 - f_fd) + f_fd * depol) ** 2
 
-    for P0, lab, c, ls in zip(P0_vals, labels, colors, styles):
-        ax.plot(dr, P0 * np.exp(-dr ** 2 / (2 * scale ** 2)),
-                color=c, ls=ls, lw=2, label=lab)
+    decoh = np.exp(-dr ** 2 / (2 * scale ** 2))
+    ax.plot(dr, (1 / 3) * decoh, color="royalblue", ls=":", lw=2,
+            label=r"$\frac{1}{3}\,D(\Delta R)$ (no feed-down)")
+    ax.plot(dr, (1 / 3) * f_eff2 * decoh, color="darkorange", ls="-", lw=2,
+            label=(r"$\frac{1}{3}\,E[f_1 f_2]\,D(\Delta R)$"
+                   f"  (intrinsic, $E[f_1f_2]$={f_eff2:.2f})"))
 
-    # Overlay simulation data if available
+    # Overlay the full model (x signal fraction) and simulation points
     if result is not None and result.delta_r_bins is not None:
         pt = "LLbar"
+        if pt in result.signal_fraction_vs_dr:
+            dr_c, f_sig = result.signal_fraction_vs_dr[pt]
+            model = ((1 / 3) * f_eff2
+                     * np.exp(-dr_c ** 2 / (2 * scale ** 2)) * f_sig)
+            ax.plot(dr_c, model, "s--", color="seagreen", lw=1.5,
+                    markersize=5, zorder=4,
+                    label=r"Model $\times\,f_{\rm sig}(\Delta R)$ (inclusive)")
         if pt in result.P_vs_delta_r:
             Pv, Pe = result.P_vs_delta_r[pt]
             ax.errorbar(result.delta_r_bins, Pv, yerr=Pe, fmt="ko",
                         markersize=6, capsize=3, zorder=5,
-                        label="Simulation")
+                        label="Simulation (inclusive)")
 
     ax.axhline(0, color="0.55", ls="--", lw=0.7)
 
@@ -514,6 +547,7 @@ def plot_spin_decoherence_model(spin_params: Optional[SpinParams] = None,
               r"$P_{\Lambda_1\Lambda_2}(\Delta R)$",
               "Quantum decoherence of spin correlations")
     ax.set_xlim(0, 4)
+    ax.set_ylim(-0.05, 0.40)
     ax.legend(**_LEGEND_KW)
     fig.tight_layout()
     _save(fig, output_path)
@@ -602,7 +636,7 @@ def plot_signal_extraction(result: AnalysisResult,
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.5))
 
     pair_type = "LLbar"
-    alpha_prod = 0.747 * (-0.757)
+    alpha_prod = ALPHA_LAMBDA * ALPHA_LAMBDA_BAR
 
     # ── Left: signal vs background cos(theta*) ──
     sig_data = result.cos_theta_short.get(f"{pair_type}_signal", np.array([]))
@@ -644,7 +678,7 @@ def plot_signal_extraction(result: AnalysisResult,
     ax1.legend(**_LEGEND_KW)
 
     # ── Right: signal fraction vs Delta_R ──
-    sig_frac_dr = result.signal_fraction_vs_dr
+    sig_frac_dr = result.signal_fraction_vs_dr.get(pair_type)
     if sig_frac_dr is not None and len(sig_frac_dr[0]) > 0:
         dr_c, f_vals = sig_frac_dr
         ax2.bar(dr_c, f_vals * 100, width=dr_c[1] - dr_c[0] if len(dr_c) > 1 else 0.4,

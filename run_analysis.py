@@ -8,14 +8,12 @@ collision mechanisms on virtual quark-antiquark pair liberation
 from the QCD vacuum.
 """
 
-import sys
 import time
 from pathlib import Path
 
-import numpy as np
 
 from vacuumprobe.config import (
-    SimulationConfig, CollisionType, HeavyIonParams, SpinParams,
+    SimulationConfig, CollisionType, HeavyIonParams,
 )
 from vacuumprobe.collisions import CollisionSimulator
 from vacuumprobe.analysis import SpinCorrelationAnalyzer
@@ -62,7 +60,6 @@ def main():
             sqrt_s=91.2,
             n_events=n_events,
             random_seed=seed + 2,
-            spin=SpinParams(feeddown_fraction=0.70),
         ),
         "auau_200": SimulationConfig(
             collision_type=CollisionType.HEAVY_ION,
@@ -128,11 +125,12 @@ def main():
 
     # Per-system plots
     for name, result in results.items():
-        vis.plot_angular_distribution(
-            result, "LLbar",
-            output_dir / f"{name}_angular_dist_LLbar.png",
-        )
-        print(f"  {name}_angular_dist_LLbar.png")
+        for ptype in ("LLbar", "LL", "LbarLbar"):
+            vis.plot_angular_distribution(
+                result, ptype,
+                output_dir / f"{name}_angular_dist_{ptype}.png",
+            )
+            print(f"  {name}_angular_dist_{ptype}.png")
 
         vis.plot_correlation_vs_separation(
             result,
