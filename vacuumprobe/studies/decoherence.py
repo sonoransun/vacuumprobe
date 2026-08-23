@@ -17,9 +17,10 @@ import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
 
 from ..observables import extract_polarization
+from ..plotstyle import COLORS, LEGEND_KW, SERIES, brand, style_ax, zero_line
 from .runner import (
     get_pair_arrays, replay_correlations, sample_costheta_from_P,
-    save_study, _style_ax, _LEGEND_KW, _FONT,
+    save_study,
 )
 
 SIGMA_TRUE = [0.4, 0.8, 1.2, 1.6, 2.4]
@@ -61,7 +62,7 @@ def run(args) -> None:
         fits.append((s_true, s_fit, s_fit_err))
         curves[s_true] = (p_vals, p_errs)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5.4))
     payload = {
         "n_events": pa.n_events, "seed": pa.seed,
         "dr_centers": dr_c,
@@ -74,42 +75,64 @@ def run(args) -> None:
     t = np.array([f[0] for f in ok])
     fvals = np.array([f[1] for f in ok])
     ferrs = np.array([f[2] for f in ok])
-    ax1.plot([0, 3], [0, 3], "k--", lw=1.2, label="perfect closure")
+    ax1.plot([0, 3], [0, 3], linestyle=(0, (4, 4)), lw=1.4,
+             color=COLORS["muted"], zorder=2)
+    ax1.annotate("perfect recovery", xy=(2.62, 2.72), ha="right",
+                 va="bottom", fontsize=9, color=COLORS["muted"],
+                 rotation=38, rotation_mode="anchor")
     if len(ok):
-        ax1.errorbar(t, fvals, yerr=ferrs, fmt="o", color="royalblue",
-                     markersize=8, capsize=4,
-                     label="Gaussian fit to inclusive")
-    _style_ax(ax1, r"$\sigma_{\rm true}$ (injected)",
-              r"$\sigma_{\rm fit}$ (recovered)",
-              "Decoherence-scale closure test")
+        ax1.errorbar(t, fvals, yerr=ferrs, fmt="o", color=COLORS["s1"],
+                     markersize=7, capsize=2.5, markeredgecolor=COLORS["surface"],
+                     markeredgewidth=1, zorder=3)
+        ax1.annotate("Gaussian fit to\ninclusive $P(\\Delta R)$",
+                     xy=(t[-1], fvals[-1] - ferrs[-1]),
+                     xytext=(0, -10), textcoords="offset points",
+                     ha="center", va="top", fontsize=9.5,
+                     color=COLORS["s1"])
+    ax1.annotate("recovery saturates —\nthe pure-Gaussian fit inherits the\n"
+                 "falling $f_{\\rm sig}(\\Delta R)$ shape",
+                 xy=(0.13, 2.88), ha="left", va="top", fontsize=9.5,
+                 color=COLORS["ink2"], linespacing=1.45)
+    style_ax(ax1, r"$\sigma_{\rm true}$ (injected)",
+             r"$\sigma_{\rm fit}$ (recovered)",
+             "Recovered vs injected scale")
     ax1.set_xlim(0, 3)
     ax1.set_ylim(0, 3)
-    ax1.legend(**_LEGEND_KW)
 
     # ── Panel 2: the bias mechanism ──
-    colors = plt.cm.viridis(np.linspace(0.15, 0.85, len(SIGMA_TRUE)))
-    for (s_true, _, _), c in zip(fits, colors):
+    bin_w = dr_edges[1] - dr_edges[0]
+    for j, (s_true, _, _) in enumerate(fits):
         p_vals, p_errs = curves[s_true]
-        ax2.errorbar(dr_c, p_vals, yerr=p_errs, fmt="o-", color=c,
-                     markersize=4, lw=1.2, capsize=2,
-                     label=rf"$\sigma_{{\rm true}} = {s_true}$")
-    # signal fraction shape on a twin axis
+        xoff = (j - (len(fits) - 1) / 2) * 0.04 * bin_w
+        ax2.errorbar(dr_c + xoff, p_vals, yerr=p_errs, fmt="o-",
+                     color=SERIES[j], markersize=4.5, lw=1.5, capsize=2.5,
+                     markeredgecolor=COLORS["surface"], markeredgewidth=0.8,
+                     label=rf"$\sigma_{{\rm true}} = {s_true}$", zorder=3)
+    # signal fraction shape on a twin axis, far behind the curves
     f_sig_dr = np.array([
         (pa.same_origin & m).sum() / max(m.sum(), 1) for m in bin_masks
     ])
     ax2b = ax2.twinx()
-    ax2b.fill_between(dr_c, f_sig_dr, color="0.75", alpha=0.35, step="mid")
+    ax2b.fill_between(dr_c, f_sig_dr, color=COLORS["muted"], alpha=0.15,
+                      step="mid", lw=0)
     ax2b.set_ylabel(r"signal fraction $f_{\rm sig}(\Delta R)$ (shaded)",
-                    fontsize=10, color="0.4")
-    ax2b.tick_params(labelsize=9, colors="0.4")
+                    fontsize=9.5, color=COLORS["muted"])
     ax2b.set_ylim(0, 1.05)
-    ax2.axhline(0, color="0.55", ls="--", lw=0.8)
-    _style_ax(ax2, r"$\Delta R$", r"$P_{\Lambda\bar{\Lambda}}$ (inclusive)",
-              "Inclusive P($\\Delta R$) = Gaussian $\\times f_{\\rm sig}$")
-    ax2.legend(**{**_LEGEND_KW, "fontsize": 8.5})
+    ax2b.spines["right"].set_visible(True)
+    ax2b.spines["right"].set_color(COLORS["axis"])
+    ax2b.spines["top"].set_visible(False)
+    ax2b.tick_params(labelsize=8.5, colors=COLORS["axis"],
+                     labelcolor=COLORS["muted"])
+    ax2.set_zorder(ax2b.get_zorder() + 1)
+    ax2.patch.set_visible(False)
+    zero_line(ax2)
+    style_ax(ax2, r"$\Delta R$", r"$P_{\Lambda\bar{\Lambda}}$ (inclusive)",
+             "The bias: fit sees Gaussian $\\times\\, f_{\\rm sig}$")
+    ax2.legend(**{**LEGEND_KW, "fontsize": 9}, loc="upper right")
     payload["signal_fraction_vs_dr"] = f_sig_dr
 
-    fig.suptitle("Can the Gaussian fit recover the true decoherence scale?",
-                 fontsize=_FONT["suptitle"], fontweight="bold")
-    fig.tight_layout()
+    fig.suptitle("Can the Gaussian fit recover the true decoherence scale?")
+    fig.tight_layout(rect=(0, 0.045, 1, 0.96))
+    brand(fig, note=f"pp sqrt(s)=200 GeV - {pa.n_events // 1000}k events - "
+                    f"seed {pa.seed} - replay")
     save_study("decoherence_closure", fig, payload, args.output)

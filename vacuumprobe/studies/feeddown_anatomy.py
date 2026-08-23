@@ -14,14 +14,20 @@ from __future__ import annotations
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgba
+from matplotlib.lines import Line2D
 
 from ..config import SpinParams
 from ..spin import expected_correlation_su6
-from .runner import (
-    get_pair_arrays, sample_costheta_from_P, save_study,
-    _style_ax, _LEGEND_KW, _FONT,
-)
+from .runner import get_pair_arrays, sample_costheta_from_P, save_study
+from ..plotstyle import COLORS, LEGEND_KW, brand, ref_line, style_ax
 from ..observables import extract_polarization
+
+
+def _bar(ax, x, height, color, width=0.55, **kw):
+    """House bar: series fill at alpha 0.35 with a solid series edge."""
+    return ax.bar(x, height, width=width, facecolor=to_rgba(color, 0.35),
+                  edgecolor=color, linewidth=1.5, **kw)
 
 
 def run(args) -> None:
@@ -44,15 +50,15 @@ def run(args) -> None:
     fd2 = is_feed[pa.i2[idx]]
 
     classes = {
-        "P-P": (~fd1 & ~fd2, 1.0, "#2ca02c"),
-        "P-F": ((fd1 ^ fd2), depol, "#ff7f0e"),
-        "F-F": (fd1 & fd2, depol ** 2, "#d62728"),
+        "P-P": (~fd1 & ~fd2, 1.0, COLORS["s1"]),
+        "P-F": ((fd1 ^ fd2), depol, COLORS["s2"]),
+        "F-F": (fd1 & fd2, depol ** 2, COLORS["s3"]),
     }
     expected_frac = {"P-P": (1 - f_fd) ** 2,
                      "P-F": 2 * f_fd * (1 - f_fd),
                      "F-F": f_fd ** 2}
 
-    fig, axes = plt.subplots(1, 3, figsize=(17, 5.5))
+    fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.4))
     payload: dict = {"n_events": pa.n_events, "seed": pa.seed,
                      "feeddown_fraction": f_fd,
                      "n_same_origin_short": int(len(idx)),
@@ -63,28 +69,43 @@ def run(args) -> None:
     names = list(classes)
     obs_frac = [classes[n][0].mean() for n in names]
     x = np.arange(len(names))
-    ax.bar(x - 0.18, obs_frac, width=0.36, color=[classes[n][2] for n in names],
-           alpha=0.85, label="Monte Carlo")
-    ax.bar(x + 0.18, [expected_frac[n] for n in names], width=0.36,
-           color="0.6", alpha=0.7, label="analytic $(1{-}f)^2, 2f(1{-}f), f^2$")
+    for xi, n, v in zip(x, names, obs_frac):
+        c = classes[n][2]
+        _bar(ax, xi, v, c)
+        # Direct value label, clear of both the bar and the analytic dash
+        ax.annotate(f"{v:.3f}", (xi, max(v, expected_frac[n])), xytext=(0, 5),
+                    textcoords="offset points", ha="center", va="bottom",
+                    fontsize=9.5, color=c, fontweight="semibold")
+        # Analytic expectation as a short dashed rule across the bar
+        ax.hlines(expected_frac[n], xi - 0.36, xi + 0.36,
+                  color=COLORS["ink2"], linestyle=(0, (4, 3)), linewidth=1.3,
+                  zorder=4)
+    ax.text(0.97, 0.96,
+            "dashes: analytic $(1{-}f)^2$, $2f(1{-}f)$, $f^2$",
+            transform=ax.transAxes, ha="right", va="top",
+            fontsize=9.5, color=COLORS["ink2"])
     ax.set_xticks(x)
     ax.set_xticklabels(["primary-\nprimary", "primary-\nfeeddown",
                         "feeddown-\nfeeddown"])
-    _style_ax(ax, None, "Fraction of same-origin pairs",
-              f"Pair composition at $f_{{fd}} = {f_fd}$", grid=False)
-    ax.legend(**_LEGEND_KW)
+    for tick, n in zip(ax.get_xticklabels(), names):
+        tick.set_color(classes[n][2])
+    ax.set_ylim(0, 0.68)
+    style_ax(ax, None, "Fraction of same-origin pairs",
+             f"Pair composition at $f_{{fd}} = {f_fd}$")
 
     # ── Panel B: per-class P and stacked ensemble contribution ──
     ax = axes[1]
     total = 0.0
     bottom = 0.0
+    seg_info = []
     for n in names:
         mask, factor, color = classes[n]
         p_class = (1.0 / 3.0) * factor * float(decoh[mask].mean()) \
             if mask.sum() else 0.0
         contrib = p_class * mask.mean()
-        ax.bar(0, contrib, bottom=bottom, color=color, width=0.4,
-               label=f"{n}: $P = {p_class:.3f}$, weight {mask.mean():.2f}")
+        _bar(ax, 0, contrib, color, width=0.36, bottom=bottom)
+        seg_info.append((n, color, p_class, float(mask.mean()),
+                         bottom + contrib / 2))
         bottom += contrib
         total += contrib
         payload["classes"][n] = {
@@ -94,19 +115,29 @@ def run(args) -> None:
             "contribution": contrib,
         }
     analytic = expected_correlation_su6(f_fd) * d_mean
-    ax.axhline(analytic, color="k", ls="--", lw=1.5,
-               label=f"analytic SU(6)$\\times\\langle D\\rangle$ = {analytic:.3f}")
-    ax.set_xlim(-0.8, 0.8)
+    ref_line(ax, analytic,
+             rf"analytic SU(6)$\times\langle D\rangle$ = {analytic:.3f}",
+             color=COLORS["ink2"], va="top")
+    ax.text(0.26, total + 0.004, f"MC sum = {total:.3f}", ha="left",
+            va="bottom", fontsize=11, color=COLORS["ink"])
+    # Direct segment labels, upper left, stacked in the bar's own order
+    for i, (n, color, p_class, weight, _y) in enumerate(reversed(seg_info)):
+        ax.text(0.03, 0.97 - 0.055 * i,
+                rf"{n}: $P$ = {p_class:.3f}, weight {weight:.2f}",
+                transform=ax.transAxes, ha="left", va="top",
+                fontsize=9.5, color=color)
+    ax.set_xlim(-1.15, 1.15)
+    ax.set_ylim(0, 0.24)
     ax.set_xticks([])
-    _style_ax(ax, None, r"Contribution to $\langle P\rangle$ (signal)",
-              "Stacked ensemble average", grid=False)
-    ax.legend(**{**_LEGEND_KW, "fontsize": 8.5})
+    style_ax(ax, None, r"Contribution to $\langle P\rangle$ (signal)",
+             "Stacked ensemble average")
     payload["ensemble_P"] = total
     payload["analytic_P"] = analytic
 
     # ── Panel C: per-class angular distributions ──
     ax = axes[2]
     bins = np.linspace(-1, 1, 21)
+    handles, labels, label_colors = [], [], []
     for n in names:
         mask, factor, color = classes[n]
         if mask.sum() < 50:
@@ -114,14 +145,22 @@ def run(args) -> None:
         P_class_pairs = (1.0 / 3.0) * factor * decoh[mask]
         cts = sample_costheta_from_P(P_class_pairs, rng, oversample=25)
         Pfit, _ = extract_polarization(cts)
-        ax.hist(cts, bins=bins, histtype="step", lw=2, density=True,
-                color=color, label=f"{n} (fit $P={Pfit:.3f}$)")
-    ax.axhline(0.5, color="0.6", ls=":", lw=0.8)
-    _style_ax(ax, r"$\cos\theta^*$", "Normalized",
-              "Per-class angular distributions")
-    ax.legend(**_LEGEND_KW)
+        ax.hist(cts, bins=bins, histtype="step", lw=1.8, density=True,
+                color=color)
+        handles.append(Line2D([], [], color=color, lw=1.8))
+        labels.append(rf"{n}  (fit $P$ = {Pfit:.3f})")
+        label_colors.append(color)
+    ax.axhline(0.5, color=COLORS["muted"], linestyle=(0, (2, 3)),
+               linewidth=1.0, zorder=1)
+    ax.set_ylim(0.36, 0.64)
+    style_ax(ax, r"$\cos\theta^*$", "Normalized density",
+             "Per-class angular distributions")
+    ax.legend(handles, labels,
+              **{**LEGEND_KW, "labelcolor": label_colors},
+              loc="lower center", ncols=3, columnspacing=1.2)
 
-    fig.suptitle("Feed-down anatomy: 1/3 depolarization through the ensemble",
-                 fontsize=_FONT["suptitle"], fontweight="bold")
-    fig.tight_layout()
+    fig.suptitle("Feed-down anatomy: 1/3 depolarization through the ensemble")
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    brand(fig, note=f"pp sqrt(s)=200 GeV - {pa.n_events:,} events"
+                    f" - seed {pa.seed}")
     save_study("feeddown_anatomy", fig, payload, args.output)

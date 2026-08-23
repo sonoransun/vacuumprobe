@@ -107,6 +107,12 @@ class SpinParams:
     # polarization to the Lambda, so the full chain is (-1/3)(-1/3) = +1/9.
     sigma0_depolarization: float = 1.0 / 9.0
 
+    def __post_init__(self):
+        if self.decay_mode not in ("physical", "truth"):
+            raise ValueError(
+                f"decay_mode must be 'physical' or 'truth', got {self.decay_mode!r}"
+            )
+
 
 @dataclass
 class AnalysisCuts:
@@ -117,9 +123,6 @@ class AnalysisCuts:
     # Short-range pair definition
     short_range_dy: float = 0.5     # |Delta_y| < 0.5
     short_range_dphi: float = 1.047  # |Delta_phi| < pi/3 ~ 1.047
-    # Long-range boundaries
-    long_range_dy: float = 2.0
-    long_range_dphi: float = 3.14159
 
 
 @dataclass

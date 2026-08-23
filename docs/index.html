@@ -1,0 +1,1590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vacuum Probe</title>
+<meta name="description" content="An interactive tutorial on quark–antiquark pair production from the QCD vacuum and the Λ–Λ̄ spin correlations that show matter is born spin-correlated with the vacuum fluctuation it came from.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,500;0,600;0,700;1,500&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* ============================================================
+   Vacuum Probe — dark-first. Bare :root is the vacuum (dark);
+   light is the explicit swap, honored via both the media query
+   (system setting) and the [data-theme] stamp (toggle/host).
+   ============================================================ */
+:root {
+  color-scheme: dark;
+  --bg:        #0b0f17;
+  --bg-deep:   #070a10;
+  --bg-panel:  #0f1522;
+  --bg-elev:   #131a2a;
+  --ink:       #e6e9f2;
+  --ink-2:     #a9b1c4;
+  --ink-3:     #6e788e;
+  --hair:      #1b2334;
+  --line:      #27304a;
+  --accent:    #4aa8ff;
+  --accent-2:  #9ccaff;
+  --accent-dim:rgba(74,168,255,0.14);
+  --grid:      #1d2537;
+  --axis:      #3a445f;
+  --s1: #3987e5;  /* blue    */
+  --s2: #d95926;  /* orange  */
+  --s3: #199e70;  /* aqua    */
+  --s4: #c98500;  /* yellow  */
+  --s5: #d55181;  /* magenta */
+  --star: #e66767;         /* STAR data marker (reference red) */
+  --ctrl: #8a93a8;         /* null-control marks */
+  --code-bg: #0d1320;
+  --kbd-bg:  #182136;
+  --shadow: 0 18px 50px rgba(0,0,0,0.45);
+  --glow: rgba(74,168,255,0.35);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg:        #f7f7f4;
+    --bg-deep:   #efefe9;
+    --bg-panel:  #fcfcfa;
+    --bg-elev:   #ffffff;
+    --ink:       #14161c;
+    --ink-2:     #4d5462;
+    --ink-3:     #848c9e;
+    --hair:      #e7e7e0;
+    --line:      #d8d8cf;
+    --accent:    #1c63c7;
+    --accent-2:  #174e9e;
+    --accent-dim:rgba(28,99,199,0.10);
+    --grid:      #e6e5de;
+    --axis:      #c2c1b8;
+    --s1: #2a78d6;
+    --s2: #eb6834;
+    --s3: #1baf7a;
+    --s4: #eda100;
+    --s5: #e87ba4;
+    --star: #d03b3b;
+    --ctrl: #7d8598;
+    --code-bg: #f0f0ea;
+    --kbd-bg:  #e9e9e2;
+    --shadow: 0 14px 40px rgba(30,34,48,0.12);
+    --glow: rgba(28,99,199,0.22);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:        #f7f7f4;
+  --bg-deep:   #efefe9;
+  --bg-panel:  #fcfcfa;
+  --bg-elev:   #ffffff;
+  --ink:       #14161c;
+  --ink-2:     #4d5462;
+  --ink-3:     #848c9e;
+  --hair:      #e7e7e0;
+  --line:      #d8d8cf;
+  --accent:    #1c63c7;
+  --accent-2:  #174e9e;
+  --accent-dim:rgba(28,99,199,0.10);
+  --grid:      #e6e5de;
+  --axis:      #c2c1b8;
+  --s1: #2a78d6;
+  --s2: #eb6834;
+  --s3: #1baf7a;
+  --s4: #eda100;
+  --s5: #e87ba4;
+  --star: #d03b3b;
+  --ctrl: #7d8598;
+  --code-bg: #f0f0ea;
+  --kbd-bg:  #e9e9e2;
+  --shadow: 0 14px 40px rgba(30,34,48,0.12);
+  --glow: rgba(28,99,199,0.22);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "STIX Two Text", "Times New Roman", Georgia, serif;
+  font-size: 1.075rem;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--accent-dim); }
+
+h1, h2, h3 { font-family: Spectral, Georgia, "Times New Roman", serif; text-wrap: balance; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--accent-2); }
+strong { font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- top nav ---------- */
+.nav {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; gap: 1.1rem;
+  padding: 0.55rem 1.2rem;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hair);
+}
+.nav .wordmark {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78rem; font-weight: 600; letter-spacing: 0.22em;
+  color: var(--ink); text-decoration: none; white-space: nowrap;
+}
+.nav .wordmark .dim { color: var(--accent); }
+.nav-links { display: flex; gap: 0.15rem; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-links a {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.7rem; letter-spacing: 0.06em;
+  color: var(--ink-2); text-decoration: none;
+  padding: 0.3rem 0.55rem; border-radius: 4px; white-space: nowrap;
+}
+.nav-links a:hover { color: var(--ink); background: var(--accent-dim); }
+.theme-btn {
+  margin-left: 0.4rem; flex: none;
+  width: 30px; height: 30px; border-radius: 6px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  cursor: pointer; display: grid; place-items: center;
+}
+.theme-btn:hover { color: var(--ink); border-color: var(--accent); }
+.theme-btn svg { width: 15px; height: 15px; }
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative; min-height: 92vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; overflow: hidden;
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--hair);
+  padding: 4rem 1.5rem 5rem;
+}
+#vacuum-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-inner { position: relative; max-width: 46rem; }
+.hero .eyebrow {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.72rem; letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--accent);
+}
+.hero h1 {
+  font-size: clamp(2.7rem, 7vw, 4.6rem);
+  font-weight: 700; line-height: 1.08;
+  margin: 1.1rem 0 1.3rem;
+}
+.hero .sub {
+  font-size: 1.15rem; color: var(--ink-2); line-height: 1.65;
+  max-width: 38rem; margin: 0 auto;
+}
+.hero .sub em { font-style: italic; }
+.hero-cta {
+  margin-top: 2.4rem; display: flex; gap: 0.9rem; justify-content: center; flex-wrap: wrap;
+}
+.hero-cta a {
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.8rem;
+  text-decoration: none; padding: 0.6rem 1.15rem; border-radius: 6px;
+}
+.hero-cta .primary { background: var(--accent); color: var(--bg-deep); font-weight: 600; }
+.hero-cta .primary:hover { box-shadow: 0 0 24px var(--glow); }
+.hero-cta .ghost { border: 1px solid var(--line); color: var(--ink-2); }
+.hero-cta .ghost:hover { color: var(--ink); border-color: var(--accent); }
+.scroll-cue {
+  position: absolute; bottom: 1.4rem; left: 50%; transform: translateX(-50%);
+  color: var(--ink-3); font-size: 1.2rem; animation: cue 2.4s ease-in-out infinite;
+}
+@keyframes cue { 0%,100% { transform: translate(-50%,0); opacity:.55 } 50% { transform: translate(-50%,7px); opacity:1 } }
+
+/* ---------- article layout ---------- */
+main { display: block; }
+.section { padding: 4.5rem 1.5rem 1rem; }
+.prose { max-width: 44rem; margin: 0 auto; }
+.prose > * + * { margin-top: 1.05em; }
+.prose .eyebrow {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.7rem; letter-spacing: 0.28em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 0.6rem;
+}
+.prose h2 { font-size: clamp(1.7rem, 3.4vw, 2.25rem); font-weight: 600; line-height: 1.2; }
+.prose h3 { font-size: 1.22rem; font-weight: 600; margin-top: 2.1em; }
+.prose .lede { font-size: 1.16rem; color: var(--ink-2); }
+.prose ul, .prose ol { padding-left: 1.4rem; }
+.prose li + li { margin-top: 0.45em; }
+.prose .aside {
+  border-left: 2px solid var(--accent); background: var(--accent-dim);
+  padding: 0.85rem 1.1rem; border-radius: 0 6px 6px 0;
+  font-size: 0.97rem; color: var(--ink-2);
+}
+.prose .aside strong { color: var(--ink); }
+
+/* equations: hand-set in STIX, no external renderer */
+.eq {
+  font-family: "STIX Two Text", "Times New Roman", serif;
+  text-align: center; font-size: 1.16rem; line-height: 1.9;
+  padding: 0.65rem 1rem; overflow-x: auto;
+}
+.eq i, i.mv { font-style: italic; }
+.eq .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 0.15em; }
+.eq .frac > span { display: block; padding: 0 0.25em; line-height: 1.25; }
+.eq .frac > span:first-child { border-bottom: 1px solid currentColor; }
+sub, sup { font-size: 0.68em; }
+
+code, kbd, .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; }
+p code, li code, td code { background: var(--kbd-bg); border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.84em; }
+pre {
+  background: var(--code-bg); border: 1px solid var(--hair); border-radius: 8px;
+  padding: 1rem 1.15rem; overflow-x: auto; font-size: 0.83rem; line-height: 1.65;
+}
+pre code { font-family: "IBM Plex Mono", ui-monospace, monospace; color: var(--ink-2); }
+pre .c { color: var(--ink-3); }  /* comment */
+pre .p { color: var(--accent); } /* prompt */
+
+/* ---------- explorable panels ---------- */
+.panel {
+  max-width: 56rem; margin: 2.6rem auto 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--hair); border-radius: 12px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.panel-head {
+  display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap;
+  padding: 0.85rem 1.3rem; border-bottom: 1px solid var(--hair);
+}
+.panel-head .tag {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--accent); background: var(--accent-dim);
+  padding: 0.22rem 0.5rem; border-radius: 4px;
+}
+.panel-head .title { font-family: Spectral, Georgia, serif; font-weight: 600; font-size: 1.02rem; }
+.panel-body { padding: 1.2rem 1.3rem 1.35rem; }
+.controls {
+  display: flex; flex-wrap: wrap; gap: 1rem 1.8rem; align-items: center;
+  margin-bottom: 1rem;
+}
+.ctl { display: flex; flex-direction: column; gap: 0.3rem; min-width: 150px; }
+.ctl label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.68rem; letter-spacing: 0.08em; color: var(--ink-2);
+  display: flex; justify-content: space-between; gap: 0.7rem;
+}
+.ctl label output { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; cursor: pointer; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button {
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.7rem;
+  background: transparent; color: var(--ink-2); border: 0; padding: 0.42rem 0.75rem; cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-dim); color: var(--ink); font-weight: 600; }
+.btn {
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.72rem;
+  background: transparent; color: var(--ink-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 0.42rem 0.8rem; cursor: pointer;
+}
+.btn:hover { color: var(--ink); border-color: var(--accent); }
+.readouts { display: flex; gap: 1.6rem; flex-wrap: wrap; margin-top: 0.9rem; }
+.readout .k {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.64rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3);
+}
+.readout .v {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 1.25rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.readout .v .u { font-size: 0.75rem; color: var(--ink-3); font-weight: 400; }
+.panel .note { font-size: 0.88rem; color: var(--ink-3); margin-top: 0.9rem; line-height: 1.6; }
+.chart-wrap { position: relative; }
+.chart-wrap svg { display: block; width: 100%; height: auto; }
+.chart-tip {
+  position: absolute; pointer-events: none; z-index: 5; display: none;
+  background: var(--bg-elev); border: 1px solid var(--line); border-radius: 6px;
+  padding: 0.4rem 0.6rem; font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.68rem; color: var(--ink-2); white-space: nowrap;
+  box-shadow: var(--shadow); font-variant-numeric: tabular-nums;
+}
+.chart-tip .t { color: var(--ink); font-weight: 600; }
+/* svg text inherits ink tokens */
+.axis-label { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; fill: var(--ink-3); }
+.tick-label { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; fill: var(--ink-3); }
+.direct-label { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; }
+.legend { display: flex; gap: 1.2rem; flex-wrap: wrap; margin: 0.15rem 0 0.75rem; }
+.legend .li {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.68rem; color: var(--ink-2);
+}
+.legend .sw { width: 14px; height: 3px; border-radius: 2px; }
+.legend .sw.pt { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ---------- tables ---------- */
+.tbl-wrap { overflow-x: auto; margin-top: 1.2rem; border: 1px solid var(--hair); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th {
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.66rem;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+  text-align: left; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+td { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--hair); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td code { white-space: nowrap; }
+
+/* ---------- pipeline diagram ---------- */
+.pipeline {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.72rem;
+  margin-top: 1.3rem;
+}
+.pipeline .stage {
+  background: var(--bg-panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 0.45rem 0.7rem; color: var(--ink);
+}
+.pipeline .stage small { display: block; color: var(--ink-3); font-size: 0.62rem; margin-top: 0.15rem; }
+.pipeline .arr { color: var(--ink-3); }
+
+/* ---------- footer ---------- */
+footer {
+  margin-top: 5rem; border-top: 1px solid var(--hair);
+  padding: 2.4rem 1.5rem 3rem; text-align: center;
+  color: var(--ink-3); font-size: 0.85rem;
+}
+footer .mono { font-size: 0.7rem; letter-spacing: 0.2em; }
+
+@media (max-width: 640px) {
+  .section { padding-top: 3.2rem; }
+  .panel-body { padding: 1rem 0.9rem 1.1rem; }
+  .readout .v { font-size: 1.05rem; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Sections">
+  <a class="wordmark" href="#top">VACUUM<span class="dim">·</span>PROBE</a>
+  <div class="nav-links">
+    <a href="#vacuum">Vacuum</a>
+    <a href="#schwinger">Schwinger</a>
+    <a href="#strings">Strings</a>
+    <a href="#lambda">Λ</a>
+    <a href="#measurement">Measurement</a>
+    <a href="#decoherence">Decoherence</a>
+    <a href="#entanglement">Entanglement</a>
+    <a href="#systems">Systems</a>
+    <a href="#simulator">Simulator</a>
+  </div>
+  <button class="theme-btn" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"></path></svg>
+  </button>
+</nav>
+
+<header class="hero" id="top">
+  <canvas id="vacuum-canvas" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <div class="eyebrow">A Monte Carlo exploration</div>
+    <h1>The vacuum is not empty.</h1>
+    <p class="sub">Empty space seethes with virtual quark–antiquark pairs. Rip one out of the
+    vacuum with a high-energy collision, and the two particles carry away <em>correlated spins</em> —
+    a correlation STAR measured in Λ–Λ̄ pairs, and this simulation rebuilds from first principles.</p>
+    <div class="hero-cta">
+      <a class="primary" href="#vacuum">Read the physics ↓</a>
+      <a class="ghost" href="#simulator">Run the simulator</a>
+    </div>
+  </div>
+  <div class="scroll-cue" aria-hidden="true">↓</div>
+</header>
+
+<main>
+<!-- ================= §1 THE QCD VACUUM ================= -->
+<section class="section" id="vacuum">
+  <div class="prose">
+    <div class="eyebrow">§ 1 · The stage</div>
+    <h2>What the vacuum actually is</h2>
+    <p class="lede">In quantum field theory the vacuum is the <em>ground state</em> — the state of
+    lowest energy — not the state of nothing. For the strong interaction, that ground state is
+    astonishingly busy.</p>
+    <p>Quantum Chromodynamics (QCD) describes quarks bound by gluons. Its vacuum hosts two
+    condensates: fluctuating gluon fields, and a nonzero expectation value of quark–antiquark
+    pairs, the <strong>chiral condensate</strong> ⟨<i class="mv">q̄q</i>⟩ ≈ (−250 MeV)³. The condensate
+    signals the spontaneous breaking of chiral symmetry — the reason a proton weighs ~938 MeV
+    while the three quarks inside it account for barely 1% of that. The rest is vacuum
+    structure: the energy of the fields the quarks disturb.</p>
+    <p>Virtual quark–antiquark pairs flicker in and out of this ground state constantly,
+    borrowing energy for a time Δ<i class="mv">t</i> ~ ħ/Δ<i class="mv">E</i> before recombining.
+    They are unobservable as particles — unless something <em>pays off the loan</em> and
+    promotes a virtual pair to a real one. That is exactly what a high-energy collision does,
+    and the payment mechanism has a name: the Schwinger mechanism.</p>
+    <div class="aside"><strong>Why this matters beyond QCD.</strong> Whether the vacuum's
+    fluctuations leave measurable imprints on the particles pulled out of it is a foundational
+    question. The 2026 STAR result described below answers a piece of it: pairs born from the
+    vacuum keep quantum spin correlations all the way through hadronization into the detector.</div>
+  </div>
+</section>
+
+<!-- ================= §2 SCHWINGER ================= -->
+<section class="section" id="schwinger">
+  <div class="prose">
+    <div class="eyebrow">§ 2 · Pair creation</div>
+    <h2>The Schwinger mechanism: tearing pairs from the vacuum</h2>
+    <p class="lede">A strong enough field makes the vacuum conduct — virtual pairs tunnel into
+    existence as real particles, at a rate Julian Schwinger computed in 1951.</p>
+    <p>In QED, an electric field <i class="mv">E</i> produces electron–positron pairs at a rate
+    ∝ exp(−π<i class="mv">E</i><sub>c</sub>/<i class="mv">E</i>), with critical field
+    <i class="mv">E</i><sub>c</sub> = <i class="mv">m</i><sub>e</sub>²<i class="mv">c</i>³/<i class="mv">e</i>ħ ≈ 1.3×10¹⁸ V/m —
+    so far beyond any laboratory field that QED pair creation has never been directly observed.</p>
+    <p>QCD gets there for free. When a collision knocks a quark and antiquark apart, the color
+    field between them does not spread out like electromagnetism — it collapses into a narrow
+    <strong>flux tube</strong> (a "string") with constant energy per length, the string tension
+    <i class="mv">κ</i> ≈ 1 GeV/fm ≈ 0.2 GeV². Inside that tube the chromoelectric field sits
+    at the critical scale for constituent light quarks — and far above it for their bare masses. Pair creation is not exotic here; it is
+    how every jet of hadrons forms. The tunneling probability for a quark of transverse mass
+    <i class="mv">m</i><sub>⊥</sub> is:</p>
+    <div class="eq">
+      <i class="mv">P</i> ∝ exp( −π <i class="mv">m</i><sub>⊥</sub>² / <i class="mv">κ</i> ),
+      &nbsp;&nbsp; <i class="mv">m</i><sub>⊥</sub>² = <i class="mv">m</i><sub>q</sub>² + <i class="mv">p</i><sub>T</sub>²
+    </div>
+    <p>The exponential is a strict flavor gate — but only if you feed it the right masses.
+    Inside the flux tube a quark drags its cloud of vacuum disturbance with it, so the
+    <em>constituent</em> masses apply (u,d ≈ 330 MeV, s ≈ 430 MeV), not the bare Lagrangian
+    masses (a few MeV). With constituent masses the famous strangeness suppression
+    s/u ≈ 0.3 <em>emerges</em> from the formula; with bare masses it would wrongly predict
+    s/u ≈ 0.87, and charm would be merely rare instead of impossible. Try both:</p>
+  </div>
+
+  <div class="panel" id="ex-schwinger">
+    <div class="panel-head"><span class="tag">Explorable</span><span class="title">Schwinger flavor gate</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:260px">
+          <label>string tension κ <output id="sch-kappa-out">1.00 GeV/fm</output></label>
+          <input type="range" id="sch-kappa" min="0.6" max="1.6" step="0.01" value="1.0">
+        </div>
+        <div class="ctl">
+          <label>quark masses</label>
+          <div class="seg" role="group" aria-label="Mass set">
+            <button id="sch-const" aria-pressed="true">constituent</button>
+            <button id="sch-bare" aria-pressed="false">bare</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap" id="sch-chart"></div>
+      <div class="readouts">
+        <div class="readout"><div class="k">s / u ratio</div><div class="v" id="sch-su">—</div></div>
+        <div class="readout"><div class="k">c / u ratio</div><div class="v" id="sch-cu">—</div></div>
+      </div>
+      <p class="note">Relative tunneling weights exp(−π m²/κ), normalized to u. This is the same
+      derivation <code>schwinger.py</code> performs: the simulation's strangeness suppression is not
+      a dial — it falls out of κ and the constituent masses. Charm at ~10⁻¹⁷ is why no charmed
+      hadron ever tunnels out of a string.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §3 LUND STRINGS ================= -->
+<section class="section" id="strings">
+  <div class="prose">
+    <div class="eyebrow">§ 3 · Hadronization</div>
+    <h2>Lund strings: how quarks become hadrons</h2>
+    <p class="lede">The flux tube doesn't break once — it shatters in a cascade, and every
+    fracture is a Schwinger pair. The Lund model turns this picture into quantitative
+    predictions that have survived four decades of collider data.</p>
+    <p>Watch a string fragment: as the endpoints separate, the tube stores energy at
+    κ per unit length until a quark–antiquark pair tunnels out at some point along it, splitting
+    one string into two. Each fragment repeats the process until the pieces are too light to
+    break further — and those pieces are the hadrons that hit the detector.</p>
+  </div>
+
+  <div class="panel" id="ex-string">
+    <div class="panel-head"><span class="tag">Animation</span><span class="title">A string breaking into hadrons</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <button class="btn" id="str-run">⟲ &nbsp;fragment a new string</button>
+      </div>
+      <div class="chart-wrap"><canvas id="string-canvas" style="width:100%;height:230px;display:block"></canvas></div>
+      <p class="note">Schematic: a q–q̄ pair separates, the color flux tube (line) stretches and
+      snaps via Schwinger tunneling (flashes), and the fragments bind into hadrons (dots). A
+      fraction of breaks produce a diquark pair instead — that is where baryons like the Λ come from.</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p style="margin-top:2.2rem">How much momentum each hadron takes is governed by the
+    <strong>Lund symmetric fragmentation function</strong> — the probability for a hadron to
+    carry a fraction <i class="mv">z</i> of the string's light-cone momentum:</p>
+    <div class="eq">
+      <i class="mv">f</i>(<i class="mv">z</i>) ∝
+      <span class="frac"><span>1</span><span><i class="mv">z</i></span></span>
+      (1−<i class="mv">z</i>)<sup><i class="mv">a</i></sup>
+      exp( −<i class="mv">b</i> <i class="mv">m</i><sub>⊥</sub>² / <i class="mv">z</i> )
+    </div>
+    <p>Two tunable parameters — <i class="mv">a</i> suppresses hard hadrons (it kills z → 1),
+    <i class="mv">b</i> suppresses soft ones (the exponential kills z → 0) — and the transverse mass does the rest: heavy
+    hadrons are pushed toward large <i class="mv">z</i>, which is why a Λ typically carries more
+    of its string's momentum than a pion does.</p>
+  </div>
+
+  <div class="panel" id="ex-lund">
+    <div class="panel-head"><span class="tag">Explorable</span><span class="title">The fragmentation function</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:230px">
+          <label>a &nbsp;(hard suppression) <output id="lund-a-out">0.68</output></label>
+          <input type="range" id="lund-a" min="0.1" max="2.0" step="0.01" value="0.68">
+        </div>
+        <div class="ctl" style="flex:1;max-width:230px">
+          <label>b &nbsp;(soft suppression) <output id="lund-b-out">0.98 GeV⁻²</output></label>
+          <input type="range" id="lund-b" min="0.2" max="2.0" step="0.01" value="0.98">
+        </div>
+      </div>
+      <div class="legend" id="lund-legend"></div>
+      <div class="chart-wrap" id="lund-chart"></div>
+      <p class="note">f(z), area-normalized, for three transverse masses: a pion, a kaon, and a Λ.
+      Defaults a = 0.68, b = 0.98 GeV⁻² are the simulation's tuned values. Drag the sliders to see
+      why collider fits pin these tightly: raising a softens the spectrum, raising b pushes heavy
+      hadrons toward larger z.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §4 LAMBDA ================= -->
+<section class="section" id="lambda">
+  <div class="prose">
+    <div class="eyebrow">§ 4 · The probe</div>
+    <h2>Λ hyperons: nature's spin polarimeters</h2>
+    <p class="lede">To ask whether a quark pair leaves the vacuum with correlated spins, you need
+    hadrons that (a) inherit a quark's spin faithfully and (b) tell you which way that spin
+    points. The Λ does both.</p>
+    <p>The Λ is a uds baryon. In the SU(6) quark model its up and down quarks lock into a
+    spin-0, isospin-0 pair:</p>
+    <div class="eq">
+      |Λ⟩ = <span class="frac"><span>1</span><span>√2</span></span>( |ud⟩ − |du⟩ ) ⊗ |s⟩
+    </div>
+    <p>The light quarks carry <em>no</em> net spin — the strange quark carries 100% of the Λ's
+    spin. Whatever spin state an s-quark tunnels out of the vacuum with, the Λ it ends up inside
+    wears that state on its sleeve.</p>
+    <h3>The self-analyzing decay</h3>
+    <p>Reading the spin out is the second miracle. The weak decay Λ → p π⁻ (branching ratio 64%)
+    violates parity: the proton is emitted <em>preferentially along the Λ spin direction</em>,
+    with angular distribution</p>
+    <div class="eq">
+      <span class="frac"><span>d<i class="mv">N</i></span><span>d cos<i class="mv">θ</i></span></span> ∝
+      1 + <i class="mv">α</i> <i class="mv">P</i> cos<i class="mv">θ</i>,
+      &nbsp;&nbsp; <i class="mv">α</i><sub>Λ</sub> = +0.747, &nbsp; <i class="mv">α</i><sub>Λ̄</sub> = −0.757
+    </div>
+    <p>where <i class="mv">P</i> is the polarization and <i class="mv">θ</i> is measured from the
+    spin axis in the Λ rest frame. Every Λ decay is a miniature Stern–Gerlach experiment that the
+    particle performs on itself and reports through its daughter's direction.</p>
+  </div>
+
+  <div class="panel" id="ex-decay">
+    <div class="panel-head"><span class="tag">Explorable</span><span class="title">The self-analyzing decay</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:280px">
+          <label>polarization P <output id="dec-p-out">+0.50</output></label>
+          <input type="range" id="dec-p" min="-1" max="1" step="0.01" value="0.5">
+        </div>
+      </div>
+      <div class="legend" id="dec-legend"></div>
+      <div class="chart-wrap" id="dec-chart"></div>
+      <p class="note">Decay angular distributions W(cos θ) = ½(1 + αP cos θ) for Λ and Λ̄ at the
+      same polarization. The opposite signs of α mean a Λ throws its proton along the spin, a Λ̄
+      throws its antiproton against it — the crucial asymmetry the pair measurement exploits.</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <h3>Feed-down: the depolarizing contaminant</h3>
+    <p>Not every reconstructed Λ was born a Λ. Some come from Σ⁰ → Λγ. The spin-transfer chain
+    punishes them twice: SU(6) puts the s-quark spin into a Σ⁰ with coefficient −⅓, and the M1
+    photon decay transfers −⅓ of the Σ⁰ polarization to the Λ. Net: a feed-down Λ retains only
+    (−⅓)(−⅓) = <strong>+1/9</strong> of the original s-quark polarization. Because the pair
+    correlation involves two Λs, dilution enters <em>squared</em> — the simulation's default
+    25% feed-down fraction caps the observable correlation at
+    ((1−0.25) + 0.25/9)² × ⅓ ≈ 0.202 instead of ⅓.</p>
+  </div>
+</section>
+
+<!-- ================= §5 STAR MEASUREMENT ================= -->
+<section class="section" id="measurement">
+  <div class="prose">
+    <div class="eyebrow">§ 5 · The experiment</div>
+    <h2>The STAR measurement: correlation between two decays</h2>
+    <p class="lede">One polarized Λ tilts one decay. A <em>correlated pair</em> of them tilts the
+    angle between two decays — and that survives even when neither spin direction is known.</p>
+    <p>STAR (Solenoidal Tracker at RHIC, Brookhaven) collected Λ–Λ̄ pairs from proton–proton
+    collisions at √s = 200 GeV, took each daughter (anti)proton, boosted it into its parent's rest
+    frame, and measured the opening angle θ* between the two directions. For a pair spin
+    correlation <i class="mv">P</i><sub>ΛΛ̄</sub>, quantum mechanics predicts:</p>
+    <div class="eq">
+      <span class="frac"><span>1</span><span><i class="mv">N</i></span></span>
+      <span class="frac"><span>d<i class="mv">N</i></span><span>d cos<i class="mv">θ</i>*</span></span> =
+      <span class="frac"><span>1</span><span>2</span></span>
+      ( 1 + <i class="mv">α</i><sub>Λ</sub><i class="mv">α</i><sub>Λ̄</sub>
+      <i class="mv">P</i><sub>ΛΛ̄</sub> cos<i class="mv">θ</i>* )
+    </div>
+    <p>Since <i class="mv">α</i><sub>Λ</sub><i class="mv">α</i><sub>Λ̄</sub> = −0.565 is negative,
+    a <strong>negative slope means positive correlation</strong> — aligned spins push the two
+    protons apart. STAR reported, for pairs close in phase space:</p>
+    <div class="eq" style="font-size:1.3rem">
+      <i class="mv">P</i><sub>ΛΛ̄</sub> = 0.181 ± 0.035 (stat) ± 0.022 (sys)
+    </div>
+    <p>A 4σ-level positive correlation: quark pairs leave the vacuum with <em>aligned</em> spins,
+    and the alignment survives hadronization. Sample the measurement yourself:</p>
+  </div>
+
+  <div class="panel" id="ex-costheta">
+    <div class="panel-head"><span class="tag">Monte Carlo</span><span class="title">Measure P from simulated decays</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:240px">
+          <label>true P <output id="ct-p-out">0.18</output></label>
+          <input type="range" id="ct-p" min="0" max="0.35" step="0.005" value="0.18">
+        </div>
+        <div class="ctl" style="flex:1;max-width:240px">
+          <label>pairs N <output id="ct-n-out">20,000</output></label>
+          <input type="range" id="ct-n" min="3" max="5.7" step="0.05" value="4.3">
+        </div>
+        <button class="btn" id="ct-resample">⟲ &nbsp;resample</button>
+      </div>
+      <div class="legend" id="ct-legend"></div>
+      <div class="chart-wrap" id="ct-chart"></div>
+      <div class="readouts">
+        <div class="readout"><div class="k">fitted P̂</div><div class="v" id="ct-fit">—</div></div>
+        <div class="readout"><div class="k">significance vs 0</div><div class="v" id="ct-sig">—</div></div>
+      </div>
+      <p class="note">Each resample draws N values of cos θ* from the distribution above, bins
+      them, and fits the slope — precisely what <code>observables.extract_polarization</code> does. At
+      STAR's P ≈ 0.18, watch how many pairs it takes before the slope stands clear of statistical
+      noise; the <code>projection</code> study maps this N<sup>−1/2</sup> error scaling in detail.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §6 DECOHERENCE ================= -->
+<section class="section" id="decoherence">
+  <div class="prose">
+    <div class="eyebrow">§ 6 · The fade</div>
+    <h2>Decoherence: the correlation dies with distance</h2>
+    <p class="lede">The most physical part of the STAR result is not that the correlation exists —
+    it's <em>where</em> it exists. Pairs close in phase space correlate; pairs far apart don't.</p>
+    <p>Distance here means ΔR = √(Δy² + Δφ²) — separation in rapidity and azimuth. Two effects
+    make the measured correlation fall with ΔR, and disentangling them is the heart of both the
+    experiment and this simulation:</p>
+    <ul>
+      <li><strong>Intrinsic decoherence.</strong> A pair that separates widely during
+      hadronization interacts with more of the string environment; the model applies a Gaussian
+      factor <i class="mv">D</i>(ΔR) = exp(−ΔR²/2σ²) to each pair's spin correlation at
+      generation time.</li>
+      <li><strong>Combinatorial dilution.</strong> At large ΔR most Λ–Λ̄ pairs you can form
+      simply aren't siblings — they come from different vacuum fluctuations and carry zero
+      correlation, watering down the average. The signal fraction
+      <i class="mv">f</i><sub>sig</sub>(ΔR) collapses from ~92% in the closest bin to ~6% in the
+      farthest.</li>
+    </ul>
+    <p>The measured curve is the product of both. The two are nearly degenerate in the inclusive
+    observable — the <code>decoherence_closure</code> study shows a fit can only recover an injected σ
+    when it is small — which is why the simulation tracks Monte Carlo truth for every pair.</p>
+  </div>
+
+  <div class="panel" id="ex-decoherence">
+    <div class="panel-head"><span class="tag">Explorable</span><span class="title">P(ΔR): intrinsic fade × combinatorial dilution</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:230px">
+          <label>decoherence scale σ <output id="dr-s-out">0.80</output></label>
+          <input type="range" id="dr-s" min="0.3" max="1.5" step="0.01" value="0.8">
+        </div>
+        <div class="ctl" style="flex:1;max-width:230px">
+          <label>feed-down fraction <output id="dr-f-out">0.25</output></label>
+          <input type="range" id="dr-f" min="0" max="0.9" step="0.01" value="0.25">
+        </div>
+      </div>
+      <div class="legend" id="dr-legend"></div>
+      <div class="chart-wrap" id="dr-chart"></div>
+      <p class="note">Blue: the intrinsic same-origin correlation ⅓·((1−f)+f/9)²·D(ΔR).
+      Orange: what an experiment measures — the intrinsic curve × the signal fraction
+      f<sub>sig</sub>(ΔR) taken from an actual 200,000-event run of this simulation. The red point
+      is STAR's short-range measurement. Push feed-down toward 0.9 to see why the accounting of
+      Σ⁰ contamination matters so much.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §7 ENTANGLEMENT ================= -->
+<section class="section" id="entanglement">
+  <div class="prose">
+    <div class="eyebrow">§ 7 · Interpretation</div>
+    <h2>Aligned, anti-aligned, or entangled?</h2>
+    <p class="lede">A correlation number by itself doesn't say what quantum state produced it.
+    The sign and magnitude of the cos θ* slope discriminate between vacuum spin hypotheses —
+    and mark the line between classical correlation and true entanglement.</p>
+    <p>After averaging over the unknown production axis, the candidate states predict sharply
+    different pair correlations:</p>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Vacuum pair state</th><th>P<sub>ΛΛ̄</sub></th><th>cos θ* slope</th><th>Nature</th></tr></thead>
+      <tbody>
+        <tr><td>Aligned (triplet-like) — <strong>STAR-favored</strong></td><td class="num">+1/3</td><td class="num">negative</td><td>separable</td></tr>
+        <tr><td>Uncorrelated</td><td class="num">0</td><td class="num">flat</td><td>—</td></tr>
+        <tr><td>Anti-aligned, classical vectors</td><td class="num">−1/3</td><td class="num">positive</td><td>separable</td></tr>
+        <tr><td>Quantum singlet |↑↓⟩−|↓↑⟩</td><td class="num">−1</td><td class="num">positive, 3× steeper</td><td><strong>entangled</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p>The gap between −⅓ and −1 is not a detail — it is a <strong>Bell-type separation</strong>.
+    No assignment of definite classical spin vectors to the two particles can push the
+    correlation below −⅓; only an entangled state reaches −1. The same logic powers a CHSH test:
+    combining spin correlations along two axis choices per particle into the quantity
+    <i class="mv">S</i>, every local-realistic model obeys |<i class="mv">S</i>| ≤ 2, while a
+    quantum singlet reaches 2√2 ≈ 2.83 (Tsirelson's bound). Hyperons make the test concrete
+    because each decay is already a spin measurement — the daughter direction plays the role of
+    the detector setting's outcome, amplified by the known factor 9/(α<sub>Λ</sub>α<sub>Λ̄</sub>).</p>
+    <p>Decoherence sets the stakes: a singlet's Bell violation would only survive where
+    <i class="mv">D</i>(ΔR) > 1/√2 — within ΔR ≈ 0.83σ of the partner. The
+    <code>bell</code> study in this package runs the full construction on simulated decays:</p>
+  </div>
+
+  <div class="panel" id="ex-bell">
+    <div class="panel-head"><span class="tag">Explorable</span><span class="title">CHSH under decoherence</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:260px">
+          <label>decoherence scale σ <output id="bell-s-out">0.80</output></label>
+          <input type="range" id="bell-s" min="0.3" max="1.5" step="0.01" value="0.8">
+        </div>
+      </div>
+      <div class="legend" id="bell-legend"></div>
+      <div class="chart-wrap" id="bell-chart"></div>
+      <div class="readouts">
+        <div class="readout"><div class="k">Bell window ΔR*</div><div class="v" id="bell-win">—</div></div>
+      </div>
+      <p class="note">S(ΔR) for a hypothetical vacuum singlet, 2√2·D(ΔR), against the classical
+      bound S = 2 and Tsirelson's bound 2√2. The classical polarization-vector model this simulation
+      realizes (an isotropically distributed pair axis) never exceeds 2√2/3 ≈ 0.94. The shaded window
+      is where entanglement would be certifiable before hadronization decoheres it. STAR's
+      aligned-pair result (P = +⅓ type) is separable — real, but not a Bell violation.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §8 SYSTEMS ================= -->
+<section class="section" id="systems">
+  <div class="prose">
+    <div class="eyebrow">§ 8 · The comparison</div>
+    <h2>Where the signal lives — and where it drowns</h2>
+    <p class="lede">The same vacuum physics operates in every collision system. What differs is
+    everything around it.</p>
+    <ul>
+      <li><strong>p+p at 200 GeV</strong> (STAR's choice): a handful of strings, high
+      signal purity — ~87% of close Λ–Λ̄ pairs are true siblings. The measurement works.</li>
+      <li><strong>e⁺e⁻ at the Z pole</strong>: a single pristine string, no underlying event —
+      the cleanest laboratory — archived LEP data are a natural target for re-analyzing exactly
+      these correlations.</li>
+      <li><strong>Au+Au at 200 GeV</strong>: thousands of strings overlap. Every Λ can be paired
+      with hundreds of unrelated Λ̄s, so the signal fraction collapses ~1/N and the pair
+      correlation drowns — but the rotating fireball adds its own spin physics: a
+      <em>global polarization</em> (Λ and Λ̄ alike) along the event's angular momentum, from the
+      most vortical fluid ever observed (ω ≈ 9×10²¹ s⁻¹) — STAR measured ~0.3% at 200 GeV,
+      rising toward lower energies; this simulation's default is a configurable 1%. The <code>vorticity</code> study
+      measures it the way STAR does.</li>
+    </ul>
+    <p>Below: the actual output of this simulation's STAR-configuration run — 200,000 p+p
+    events, default parameters, seed 42 — with the same-sign control channels that must (and do)
+    sit at zero.</p>
+  </div>
+
+  <div class="panel" id="ex-results">
+    <div class="panel-head"><span class="tag">Simulation output</span><span class="title">P vs ΔR, 200k events, pp √s = 200 GeV</span></div>
+    <div class="panel-body">
+      <div class="legend" id="res-legend"></div>
+      <div class="chart-wrap" id="res-chart"></div>
+      <div class="readouts">
+        <div class="readout"><div class="k">short-range P (ΛΛ̄)</div><div class="v" id="res-p">—</div></div>
+        <div class="readout"><div class="k">STAR</div><div class="v">0.181 <span class="u">± 0.041</span></div></div>
+        <div class="readout"><div class="k">signal fraction</div><div class="v" id="res-f">—</div></div>
+      </div>
+      <p class="note">Filled points: simulated ΛΛ̄ correlation per ΔR bin with statistical errors;
+      open points: same-sign ΛΛ and Λ̄Λ̄ controls (pure combinatorics — each vacuum fluctuation
+      yields one Λ and one Λ̄, never two of a kind). Dashed: the generator's intrinsic
+      decoherence curve × measured signal fraction. Red: STAR. Hover any point for values.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §9 SIMULATOR ================= -->
+<section class="section" id="simulator">
+  <div class="prose">
+    <div class="eyebrow">§ 9 · The instrument</div>
+    <h2>Run the simulation yourself</h2>
+    <p class="lede">Everything above is generated by <code>vacuumprobe</code> — a pure-Python
+    (numpy/scipy/matplotlib) Monte Carlo, small enough to read in an afternoon and honest enough
+    to reproduce the STAR numbers.</p>
+    <pre><code><span class="c"># install</span>
+<span class="p">$</span> python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+<span class="p">$</span> pip install -e .
+
+<span class="c"># the STAR configuration: 50k pp events at 200 GeV</span>
+<span class="p">$</span> python -m vacuumprobe simulate --collision pp --energy 200 --events 50000 --seed 42
+
+<span class="c"># all three collision systems side by side</span>
+<span class="p">$</span> python -m vacuumprobe compare --events 10000
+
+<span class="c"># exploratory studies (each writes a plot + JSON record)</span>
+<span class="p">$</span> python -m vacuumprobe study --list
+<span class="p">$</span> python -m vacuumprobe study all</code></pre>
+
+    <h3>The pipeline</h3>
+    <p>Data flows one way through the package — physics parameters in, plots out:</p>
+    <div class="pipeline">
+      <span class="stage">config<small>all tunables</small></span><span class="arr">→</span>
+      <span class="stage">schwinger<small>pair tunneling</small></span><span class="arr">→</span>
+      <span class="stage">spin<small>correlations</small></span><span class="arr">→</span>
+      <span class="stage">string_fragmentation<small>Lund breaking</small></span><span class="arr">→</span>
+      <span class="stage">collisions<small>pp / ee / AuAu</small></span><span class="arr">→</span>
+      <span class="stage">analysis<small>pairs, cuts, P</small></span><span class="arr">→</span>
+      <span class="stage">visualization<small>plots</small></span>
+    </div>
+
+    <h3>Key parameters</h3>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Parameter</th><th>Default</th><th>Controls</th></tr></thead>
+      <tbody>
+        <tr><td><code>schwinger.string_tension</code></td><td class="num">1.0 GeV/fm</td><td>Tunneling rate; the derived flavor hierarchy</td></tr>
+        <tr><td><code>schwinger.strangeness_suppression</code></td><td class="num">derived ≈ 0.30</td><td>s/u ratio (a float overrides the derivation)</td></tr>
+        <tr><td><code>lund.a</code> / <code>lund.b</code></td><td class="num">0.68 / 0.98 GeV⁻²</td><td>Fragmentation function shape</td></tr>
+        <tr><td><code>fragmentation.diquark_prob</code></td><td class="num">0.15</td><td>Baryon-pair rate (Λ yield vs pair purity)</td></tr>
+        <tr><td><code>fragmentation.pair_pt_sigma</code></td><td class="num">1.6 GeV</td><td>Pair collimation — the short-range signal lever</td></tr>
+        <tr><td><code>spin.vacuum_spin_correlation</code></td><td class="num">1.0</td><td>Fraction of ss̄ pairs born correlated</td></tr>
+        <tr><td><code>spin.pair_spin_hypothesis</code></td><td class="num">aligned</td><td>aligned / singlet / uncorrelated</td></tr>
+        <tr><td><code>spin.decoherence_scale</code></td><td class="num">0.80</td><td>Gaussian width of the ΔR spin fade</td></tr>
+        <tr><td><code>spin.feeddown_fraction</code></td><td class="num">0.25</td><td>Σ⁰ → Λγ contamination</td></tr>
+        <tr><td><code>heavy_ion.global_polarization</code></td><td class="num">0.01</td><td>Vorticity polarization at Au+Au 200 GeV</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Exploratory studies</h3>
+    <p>Tier-1 studies replay one maximum-information base run under new spin parameters in
+    milliseconds (spins never alter kinematics — the package's central computational trick);
+    tier-2 studies regenerate events.</p>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Study</th><th>Tier</th><th>Question it answers</th></tr></thead>
+      <tbody>
+        <tr><td><code>hypothesis</code></td><td class="num">1</td><td>What would STAR have seen for singlet / classical / uncorrelated vacua?</td></tr>
+        <tr><td><code>bell</code></td><td class="num">1</td><td>CHSH S for each hypothesis; the entanglement window under decoherence (§7)</td></tr>
+        <tr><td><code>sensitivity</code></td><td class="num">1</td><td>Which parameters dominate the signal; the (feed-down × σ) region compatible with STAR</td></tr>
+        <tr><td><code>projection</code></td><td class="num">1</td><td>How many pairs establish P = 0.18 at 3σ / 5σ</td></tr>
+        <tr><td><code>feeddown_anatomy</code></td><td class="num">1</td><td>How the Σ⁰ chain's 1/9 propagates through pair classes</td></tr>
+        <tr><td><code>centrality</code></td><td class="num">1</td><td>Where multiplicity kills the signal — why STAR used p+p</td></tr>
+        <tr><td><code>decoherence_closure</code></td><td class="num">2</td><td>Can a fit recover an injected σ? (Only when it's small)</td></tr>
+        <tr><td><code>energy_scan</code></td><td class="num">2</td><td>Yields, purity and signal from 62.4 to 900 GeV</td></tr>
+        <tr><td><code>flavor_hierarchy</code></td><td class="num">2</td><td>Bare vs constituent masses in the Schwinger gate (§2, quantified)</td></tr>
+        <tr><td><code>vorticity</code></td><td class="num">2</td><td>Global polarization vs centrality in Au+Au — the other spin signal</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Acceptance anchor</h3>
+    <p>With default parameters the model's short-range correlation converges to
+    <i class="mv">P</i><sub>ΛΛ̄</sub> = 0.135 ± 0.011 (the 200,000-event, seed-42 run shown in
+    §8; independent 50k-event seeds average ≈ 0.14 ± 0.01 with ±0.03 scatter per seed),
+    consistent with STAR's 0.181 ± 0.041 to about one standard deviation. Long-range pairs are
+    consistent with zero, and the same-sign controls carry exactly zero signal by construction.</p>
+  </div>
+</section>
+
+<!-- ================= REFERENCES ================= -->
+<section class="section" id="references">
+  <div class="prose">
+    <div class="eyebrow">Sources</div>
+    <h2>References</h2>
+    <ol>
+      <li>STAR Collaboration, <em>Measuring spin correlation between quarks during QCD
+      confinement</em>, <a href="https://www.nature.com/articles/s41586-025-09920-0">Nature 650, 65–71 (2026)</a>.</li>
+      <li>J. Schwinger, <em>On gauge invariance and vacuum polarization</em>, Phys. Rev. 82, 664 (1951).</li>
+      <li>B. Andersson, G. Gustafson, G. Ingelman, T. Sjöstrand, <em>Parton fragmentation and
+      string dynamics</em>, Phys. Rep. 97, 31 (1983); B. Andersson, <em>The Lund Model</em>,
+      Cambridge University Press (1998).</li>
+      <li>STAR Collaboration, <em>Global Λ hyperon polarization in nuclear collisions</em>,
+      Nature 548, 62 (2017).</li>
+      <li>J. F. Clauser, M. A. Horne, A. Shimony, R. A. Holt, <em>Proposed experiment to test
+      local hidden-variable theories</em>, Phys. Rev. Lett. 23, 880 (1969).</li>
+      <li>Particle Data Group, R. L. Workman et al., <em>Review of Particle Physics</em> —
+      Λ decay parameters α<sub>Λ</sub> = 0.747 ± 0.009, α<sub>Λ̄</sub> = −0.757 ± 0.004.</li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="mono">VACUUM·PROBE</div>
+  <p style="margin-top:0.6rem">A Monte Carlo study of matter emerging from the QCD vacuum.<br>
+  Every chart on this page is computed live in your browser from the same formulas the simulation uses.</p>
+</footer>
+<script>
+"use strict";
+/* ============================================================
+   Vacuum Probe — all charts computed live from the same
+   formulas the Python simulation uses. No libraries.
+   ============================================================ */
+
+/* ---------- real output of a 200,000-event pp 200 GeV run (seed 42) ---------- */
+const RUN = {
+  bins: [0.25, 0.75, 1.25, 1.75, 2.25, 2.75],
+  LLbar: { P: [0.1528, 0.0908, 0.0147, 0.0206, 0.0185, -0.0059],
+           err: [0.0136, 0.0169, 0.0238, 0.0285, 0.0306, 0.0317] },
+  LL:    { P: [-0.1069, 0.0327, 0.0212, -0.0517, -0.0418, 0.0271],
+           err: [0.0702, 0.0456, 0.0429, 0.0451, 0.0459, 0.0459] },
+  LbLb:  { P: [0.0456, -0.0404, -0.0048, -0.0424, -0.0493, 0.0176],
+           err: [0.0684, 0.0447, 0.0421, 0.0437, 0.0450, 0.0458] },
+  fsig:  [0.923, 0.726, 0.388, 0.180, 0.089, 0.057],
+  P_short: 0.1346, P_short_err: 0.0110, f_short: 0.8698,
+};
+const ALPHA_L = 0.747, ALPHA_LB = -0.757, ALPHA_PROD = ALPHA_L * ALPHA_LB;
+const STAR = { P: 0.181, err: 0.041 };
+
+const $ = (id) => document.getElementById(id);
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- theme toggle ---------- */
+(function () {
+  const root = document.documentElement;
+  let stored = null;
+  try { stored = localStorage.getItem("vp-theme"); } catch (e) {}
+  if (stored === "light" || stored === "dark") root.setAttribute("data-theme", stored);
+  $("theme-toggle").addEventListener("click", () => {
+    const sysDark = !window.matchMedia("(prefers-color-scheme: light)").matches;
+    const cur = root.getAttribute("data-theme") || (sysDark ? "dark" : "light");
+    const next = cur === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("vp-theme", next); } catch (e) {}
+    drawAll();  // charts re-render (colors resolve from CSS vars, but canvas needs repaint)
+  });
+})();
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/* ============================================================
+   Minimal SVG chart engine: grid, axes, lines, points, hover.
+   Colors are attached as style="stroke: var(--s1)" so theme
+   switches restyle SVG automatically.
+   ============================================================ */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, styles) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (styles) for (const k in styles) n.style.setProperty(k, styles[k]);
+  return n;
+}
+function fmt(v, d) { return (+v).toFixed(d === undefined ? 2 : d); }
+
+function chart(container, o) {
+  container.innerHTML = "";
+  const W = o.w || 760, H = o.h || 330;
+  const m = Object.assign({ t: 14, r: 18, b: 44, l: 56 }, o.m || {});
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  if (o.aria) svg.setAttribute("aria-label", o.aria);
+  const [x0, x1] = o.x, [y0, y1] = o.y;
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const X = (v) => m.l + (o.xlog ? (Math.log10(v) - Math.log10(x0)) / (Math.log10(x1) - Math.log10(x0)) : (v - x0) / (x1 - x0)) * iw;
+  const Y = (v) => m.t + ih - (o.ylog ? (Math.log10(v) - Math.log10(y0)) / (Math.log10(y1) - Math.log10(y0)) : (v - y0) / (y1 - y0)) * ih;
+
+  // grid + ticks
+  const yt = o.yticks || [];
+  for (const t of yt) {
+    const y = Y(t.v !== undefined ? t.v : t);
+    svg.appendChild(el("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, "stroke-width": 1 }, { stroke: "var(--grid)" }));
+    const lab = el("text", { x: m.l - 8, y: y + 3.5, "text-anchor": "end", class: "tick-label" });
+    lab.textContent = t.label !== undefined ? t.label : t;
+    svg.appendChild(lab);
+  }
+  const xt = o.xticks || [];
+  for (const t of xt) {
+    const x = X(t.v !== undefined ? t.v : t);
+    const lab = el("text", { x: x, y: H - m.b + 18, "text-anchor": "middle", class: "tick-label" });
+    lab.textContent = t.label !== undefined ? t.label : t;
+    svg.appendChild(lab);
+    svg.appendChild(el("line", { x1: x, x2: x, y1: H - m.b, y2: H - m.b + 4, "stroke-width": 1 }, { stroke: "var(--axis)" }));
+  }
+  // baseline axes
+  svg.appendChild(el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, "stroke-width": 1 }, { stroke: "var(--axis)" }));
+  svg.appendChild(el("line", { x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, "stroke-width": 1 }, { stroke: "var(--axis)" }));
+  if (o.xlab) {
+    const t = el("text", { x: m.l + iw / 2, y: H - 6, "text-anchor": "middle", class: "axis-label" });
+    t.textContent = o.xlab; svg.appendChild(t);
+  }
+  if (o.ylab) {
+    const t = el("text", { x: 14, y: m.t + ih / 2, "text-anchor": "middle", class: "axis-label",
+      transform: `rotate(-90 14 ${m.t + ih / 2})` });
+    t.textContent = o.ylab; svg.appendChild(t);
+  }
+
+  const hoverPts = [];
+  const api = {
+    svg, X, Y, W, H, m,
+    clipPath(pts) { return pts.map((p, i) => (i ? "L" : "M") + fmt(X(p[0]), 1) + " " + fmt(Y(p[1]), 1)).join(""); },
+    line(pts, colorVar, opts) {
+      opts = opts || {};
+      const path = el("path", { d: api.clipPath(pts), fill: "none",
+        "stroke-width": opts.w || 2, "stroke-linejoin": "round", "stroke-linecap": "round",
+        ...(opts.dash ? { "stroke-dasharray": opts.dash } : {}) }, { stroke: `var(${colorVar})` });
+      svg.appendChild(path); return path;
+    },
+    area(pts, colorVar, opacity) {
+      const base = Y(Math.max(y0, 0));
+      const d = api.clipPath(pts) + `L${fmt(X(pts[pts.length - 1][0]), 1)} ${fmt(base, 1)}L${fmt(X(pts[0][0]), 1)} ${fmt(base, 1)}Z`;
+      svg.appendChild(el("path", { d, opacity: opacity || 0.12 }, { fill: `var(${colorVar})` }));
+    },
+    vband(xa, xb, colorVar, opacity) {
+      svg.appendChild(el("rect", { x: X(xa), y: m.t, width: Math.max(0, X(xb) - X(xa)), height: ih,
+        opacity: opacity || 0.08 }, { fill: `var(${colorVar})` }));
+    },
+    hline(v, colorVar, opts) {
+      opts = opts || {};
+      svg.appendChild(el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), "stroke-width": opts.w || 1.5,
+        ...(opts.dash ? { "stroke-dasharray": opts.dash } : {}) }, { stroke: `var(${colorVar})` }));
+    },
+    dot(x, y, colorVar, r, open) {
+      const c = el("circle", { cx: X(x), cy: Y(y), r: r || 4.5, "stroke-width": open ? 1.8 : 1.5 },
+        open ? { fill: "var(--bg-panel)", stroke: `var(${colorVar})` }
+             : { fill: `var(${colorVar})`, stroke: "var(--bg-panel)" });
+      svg.appendChild(c); return c;
+    },
+    errbar(x, y, e, colorVar) {
+      const g = el("g", { "stroke-width": 1.5 }, { stroke: `var(${colorVar})` });
+      g.appendChild(el("line", { x1: X(x), x2: X(x), y1: Y(y - e), y2: Y(y + e) }));
+      g.appendChild(el("line", { x1: X(x) - 4, x2: X(x) + 4, y1: Y(y - e), y2: Y(y - e) }));
+      g.appendChild(el("line", { x1: X(x) - 4, x2: X(x) + 4, y1: Y(y + e), y2: Y(y + e) }));
+      svg.appendChild(g);
+    },
+    bar(x0v, x1v, yv, colorVar, opacity) {
+      const bx = X(x0v) + 1, bw = Math.max(1, X(x1v) - X(x0v) - 2);
+      const by = Y(yv), bh = Y(Math.max(y0, 0)) - by;
+      svg.appendChild(el("rect", { x: bx, y: Math.min(by, by + bh), width: bw, height: Math.abs(bh),
+        rx: 2, opacity: opacity === undefined ? 0.75 : opacity }, { fill: `var(${colorVar})` }));
+    },
+    label(x, y, text, colorVar, anchor) {
+      const t = el("text", { x: X(x), y: Y(y), "text-anchor": anchor || "start", class: "direct-label" },
+        { fill: `var(${colorVar})` });
+      t.textContent = text; svg.appendChild(t); return t;
+    },
+    hover(x, y, html) { hoverPts.push({ px: X(x), py: Y(y), html }); },
+  };
+
+  container.appendChild(svg);
+  // tooltip layer
+  let tip = container.parentElement && container.parentElement.querySelector ? container.querySelector(".chart-tip") : null;
+  if (!tip) { tip = document.createElement("div"); tip.className = "chart-tip"; container.appendChild(tip); }
+  svg.addEventListener("mousemove", (ev) => {
+    if (!hoverPts.length) return;
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) * (W / r.width), sy = (ev.clientY - r.top) * (H / r.height);
+    let best = null, bd = 26 * 26;
+    for (const p of hoverPts) {
+      const d = (p.px - sx) ** 2 + (p.py - sy) ** 2;
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (best) {
+      tip.innerHTML = best.html;
+      tip.style.display = "block";
+      const left = Math.min(Math.max(0, (best.px / W) * r.width + 12), r.width - 150);
+      tip.style.left = left + "px";
+      tip.style.top = ((best.py / H) * r.height - 34) + "px";
+    } else tip.style.display = "none";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  return api;
+}
+
+function legend(elId, items) {
+  const box = $(elId); if (!box) return;
+  box.innerHTML = items.map(it =>
+    `<span class="li"><span class="sw${it.pt ? " pt" : ""}" style="background:var(${it.c});${it.open ? `background:transparent;border:2px solid var(${it.c});` : ""}"></span>${it.t}</span>`
+  ).join("");
+}
+
+/* ============================================================
+   Hero canvas — virtual pairs flickering out of the vacuum
+   ============================================================ */
+(function () {
+  const cv = $("vacuum-canvas"), ctx = cv.getContext("2d");
+  let W = 0, H = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize(); window.addEventListener("resize", () => { resize(); if (reducedMotion) drawStatic(); });
+
+  const pairs = [];
+  function spawn() {
+    const x = Math.random() * W, y = Math.random() * H;
+    const th = Math.random() * Math.PI * 2, life = 90 + Math.random() * 120;
+    pairs.push({ x, y, th, t: 0, life, sep: 6 + Math.random() * 16, real: Math.random() < 0.045 });
+  }
+  function draw(step) {
+    ctx.clearRect(0, 0, W, H);
+    const accent = cssVar("--accent") || "#4aa8ff";
+    const dim = cssVar("--ink-3") || "#6e788e";
+    if (step && pairs.length < Math.min(90, (W * H) / 14000)) for (let i = 0; i < 2; i++) spawn();
+    for (let i = pairs.length - 1; i >= 0; i--) {
+      const p = pairs[i];
+      if (step) p.t += 1;
+      const f = p.t / p.life;
+      if (f >= 1) { pairs.splice(i, 1); continue; }
+      const a = Math.sin(Math.PI * Math.min(f, 1)) * (p.real ? 0.9 : 0.38);
+      const s = p.real ? p.sep * (0.4 + 2.6 * f) : p.sep * Math.sin(Math.PI * f);
+      const dx = Math.cos(p.th) * s / 2, dy = Math.sin(p.th) * s / 2;
+      // the connecting flux line
+      ctx.strokeStyle = accent; ctx.globalAlpha = a * 0.35;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p.x - dx, p.y - dy); ctx.lineTo(p.x + dx, p.y + dy); ctx.stroke();
+      // quark + antiquark
+      ctx.globalAlpha = a;
+      ctx.fillStyle = accent;
+      ctx.beginPath(); ctx.arc(p.x - dx, p.y - dy, p.real ? 2.4 : 1.6, 0, 7); ctx.fill();
+      ctx.fillStyle = dim;
+      ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, p.real ? 2.4 : 1.6, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawStatic() { pairs.length = 0; for (let i = 0; i < 60; i++) { spawn(); pairs[pairs.length - 1].t = Math.random() * 80; } draw(false); }
+  if (reducedMotion) { drawStatic(); }
+  else {
+    let running = true;
+    const io = new IntersectionObserver((e) => { running = e[0].isIntersecting; });
+    io.observe(cv);
+    (function loop() { if (running) draw(true); requestAnimationFrame(loop); })();
+  }
+})();
+
+/* ============================================================
+   §2 Schwinger flavor gate
+   ============================================================ */
+const MASSES = {
+  constituent: { u: 0.33, d: 0.33, s: 0.43, c: 1.60 },
+  bare: { u: 0.0022, d: 0.0047, s: 0.095, c: 1.27 },
+};
+let schMode = "constituent";
+function sciLabel(v) {
+  if (v >= 0.01) return fmt(v, v >= 0.1 ? 2 : 3);
+  const e = Math.floor(Math.log10(v));
+  return fmt(v / 10 ** e, 1) + "×10" + String(e).split("").map(c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]).join("");
+}
+function drawSchwinger() {
+  const kappa = +$("sch-kappa").value;
+  $("sch-kappa-out").textContent = fmt(kappa, 2) + " GeV/fm";
+  const k2 = kappa * 0.197327;
+  const M = MASSES[schMode];
+  const wU = Math.exp(-Math.PI * M.u * M.u / k2);
+  const flavors = ["u", "d", "s", "c"].map((q) => ({ q, w: Math.exp(-Math.PI * M[q] * M[q] / k2) / wU }));
+  const ymin = 1e-20;
+  const c = chart($("sch-chart"), {
+    h: 300, x: [-0.5, 3.5], y: [ymin, 3], ylog: true,
+    xlab: "quark flavor", ylab: "relative tunneling weight",
+    aria: "Schwinger tunneling weight per quark flavor, log scale",
+    xticks: flavors.map((f, i) => ({ v: i, label: f.q })),
+    yticks: [1, 1e-4, 1e-8, 1e-12, 1e-16, 1e-20].map(v => ({ v, label: v === 1 ? "1" : "10" + String(Math.round(Math.log10(v))).split("").map(ch => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(ch)]).join("") })),
+  });
+  flavors.forEach((f, i) => {
+    const w = Math.max(f.w, ymin);
+    c.svg.appendChild(el("line", { x1: c.X(i), x2: c.X(i), y1: c.Y(ymin), y2: c.Y(w), "stroke-width": 2.5, opacity: 0.55 }, { stroke: "var(--s1)" }));
+    c.dot(i, w, "--s1", 6);
+    c.label(i + 0.12, Math.min(w * 3.2, 2.6), sciLabel(f.w), "--s1");
+    c.hover(i, w, `<span class="t">${f.q}</span> &nbsp;${sciLabel(f.w)}`);
+  });
+  $("sch-su").textContent = fmt(flavors[2].w, 3);
+  $("sch-cu").textContent = sciLabel(flavors[3].w);
+}
+$("sch-kappa").addEventListener("input", drawSchwinger);
+$("sch-const").addEventListener("click", () => { schMode = "constituent"; setSeg("sch-const", "sch-bare"); drawSchwinger(); });
+$("sch-bare").addEventListener("click", () => { schMode = "bare"; setSeg("sch-bare", "sch-const"); drawSchwinger(); });
+function setSeg(onId, offId) { $(onId).setAttribute("aria-pressed", "true"); $(offId).setAttribute("aria-pressed", "false"); }
+
+/* ============================================================
+   §3 Lund fragmentation function
+   ============================================================ */
+const LUND_MT = [
+  { label: "π  (m⊥ 0.14)", mt: 0.1396, c: "--s1" },
+  { label: "K  (m⊥ 0.49)", mt: 0.4937, c: "--s2" },
+  { label: "Λ  (m⊥ 1.12)", mt: 1.1157, c: "--s3" },
+];
+function drawLund() {
+  const a = +$("lund-a").value, b = +$("lund-b").value;
+  $("lund-a-out").textContent = fmt(a, 2);
+  $("lund-b-out").textContent = fmt(b, 2) + " GeV⁻²";
+  const N = 260;
+  const seriesPts = LUND_MT.map((s) => {
+    const pts = [];
+    for (let i = 1; i < N; i++) {
+      const z = i / N;
+      pts.push([z, (1 / z) * Math.pow(1 - z, a) * Math.exp(-b * s.mt * s.mt / z)]);
+    }
+    const area = pts.reduce((acc, p, i) => acc + (i ? (p[0] - pts[i - 1][0]) * (p[1] + pts[i - 1][1]) / 2 : 0), 0);
+    return pts.map(p => [p[0], p[1] / area]);
+  });
+  const ymax = Math.max(3.2, ...seriesPts.flat().map(p => p[1])) * 1.06;
+  const c = chart($("lund-chart"), {
+    h: 300, x: [0, 1], y: [0, ymax],
+    xlab: "z  (light-cone momentum fraction)", ylab: "f(z)  (normalized)",
+    aria: "Lund fragmentation function for three transverse masses",
+    xticks: [0, 0.25, 0.5, 0.75, 1], yticks: [0, 1, 2, 3].filter(v => v < ymax),
+  });
+  seriesPts.forEach((pts, i) => {
+    c.line(pts, LUND_MT[i].c);
+    let pk = pts[0]; for (const p of pts) if (p[1] > pk[1]) pk = p;
+    c.label(Math.min(pk[0] + 0.02, 0.86), Math.min(pk[1] + ymax * 0.03, ymax * 0.96), LUND_MT[i].label.split(" ")[0], LUND_MT[i].c);
+    for (let j = 10; j < pts.length; j += 36) c.hover(pts[j][0], pts[j][1], `<span class="t">${LUND_MT[i].label}</span><br>z ${fmt(pts[j][0])} · f ${fmt(pts[j][1])}`);
+  });
+  legend("lund-legend", LUND_MT.map(s => ({ c: s.c, t: s.label + " GeV" })));
+}
+$("lund-a").addEventListener("input", drawLund);
+$("lund-b").addEventListener("input", drawLund);
+
+/* ============================================================
+   §3 String-break animation
+   ============================================================ */
+(function () {
+  const cv = $("string-canvas"), ctx = cv.getContext("2d");
+  let W = 0, H = 0, lastF = 1;
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = 230; cv.height = H * dpr; cv.width = W * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (script) draw(lastF);  // canvas resize wipes the bitmap — repaint last frame
+  }
+  window.addEventListener("resize", resize);
+  const HADRONS = [
+    { n: "π", c: "--s1", p: 0.55 }, { n: "K", c: "--s2", p: 0.25 },
+    { n: "p", c: "--s4", p: 0.08 }, { n: "Λ", c: "--s3", p: 0.12 },
+  ];
+  let script = null, t0 = 0;
+  function newScript() {
+    const nb = 3 + Math.floor(Math.random() * 3);
+    const cuts = Array.from({ length: nb }, () => 0.12 + Math.random() * 0.76).sort((a, b) => a - b);
+    const times = cuts.map((_, i) => 0.25 + 0.5 * (i / nb) + Math.random() * 0.12);
+    const edges = [0, ...cuts, 1];
+    const segs = [];
+    for (let i = 0; i < edges.length - 1; i++) {
+      const r = Math.random(); let acc = 0, h = HADRONS[0];
+      for (const cand of HADRONS) { acc += cand.p; if (r < acc) { h = cand; break; } }
+      segs.push({ mid: (edges[i] + edges[i + 1]) / 2, h, vy: (Math.random() - 0.5) * 26 });
+    }
+    // one Λ–Λ̄ pair when a Λ fires: sibling next to it
+    return { cuts, times, segs, dur: reducedMotion ? 0 : 4200 };
+  }
+  function draw(f) {
+    lastF = f;
+    ctx.clearRect(0, 0, W, H);
+    const accent = cssVar("--accent"), ink3 = cssVar("--ink-3"), panel = cssVar("--bg-panel");
+    const y = H / 2, pad = 40, span = W - 2 * pad;
+    const stretch = Math.min(1, f / 0.25);
+    const xL = pad + (1 - stretch) * span * 0.35, xR = W - pad - (1 - stretch) * span * 0.35;
+    // endpoints (the struck quarks)
+    ctx.fillStyle = accent;
+    ctx.beginPath(); ctx.arc(xL, y, 5, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(xR, y, 5, 0, 7); ctx.fill();
+    const sx = (u) => xL + u * (xR - xL);
+    // segments of unbroken string
+    const active = script.cuts.filter((c, i) => f >= script.times[i]);
+    const edges = [0, ...active, 1].sort((a, b) => a - b);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
+    for (let i = 0; i < edges.length - 1; i++) {
+      const gap = Math.min(8, span * 0.008 + (f > 0.3 ? (f - 0.3) * 26 : 0));
+      ctx.beginPath();
+      ctx.moveTo(sx(edges[i]) + (i === 0 ? 0 : gap), y);
+      ctx.lineTo(sx(edges[i + 1]) - (i === edges.length - 2 ? 0 : gap), y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // break flashes
+    script.cuts.forEach((c, i) => {
+      const dt = f - script.times[i];
+      if (dt > 0 && dt < 0.09) {
+        ctx.strokeStyle = accent; ctx.globalAlpha = 1 - dt / 0.09;
+        ctx.beginPath(); ctx.arc(sx(c), y, 4 + dt * 260, 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    });
+    // hadrons condense out
+    const hf = Math.max(0, (f - 0.62) / 0.38);
+    if (hf > 0) {
+      for (const s of script.segs) {
+        const hx = sx(s.mid), hy = y + s.vy * hf;
+        ctx.globalAlpha = Math.min(1, hf * 2);
+        ctx.fillStyle = cssVar(s.h.c) || accent;
+        ctx.beginPath(); ctx.arc(hx, hy, 6, 0, 7); ctx.fill();
+        ctx.strokeStyle = panel; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = ink3;
+        ctx.font = "11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+        ctx.fillText(s.h.n, hx, hy - 11);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+  function run() {
+    script = newScript();
+    if (reducedMotion) { draw(1); return; }
+    t0 = performance.now();
+    (function loop(now) {
+      const f = Math.min(1, (now - t0) / script.dur);
+      draw(f);
+      if (f < 1) requestAnimationFrame(loop);
+    })(t0);
+  }
+  $("str-run").addEventListener("click", run);
+  script = newScript(); resize();  // initial layout + static end-state paint
+})();
+
+/* ============================================================
+   §4 Self-analyzing decay
+   ============================================================ */
+function drawDecay() {
+  const P = +$("dec-p").value;
+  $("dec-p-out").textContent = (P >= 0 ? "+" : "") + fmt(P, 2);
+  const c = chart($("dec-chart"), {
+    h: 280, x: [-1, 1], y: [0, 1],
+    xlab: "cos θ  (daughter baryon vs spin axis)", ylab: "W(cos θ)",
+    aria: "Polarized decay angular distribution",
+    xticks: [-1, -0.5, 0, 0.5, 1], yticks: [0, 0.25, 0.5, 0.75, 1],
+  });
+  c.hline(0.5, "--axis", { dash: "4 4", w: 1 });
+  const l1 = [], l2 = [];
+  for (let i = 0; i <= 100; i++) {
+    const x = -1 + i / 50;
+    l1.push([x, 0.5 * (1 + ALPHA_L * P * x)]);
+    l2.push([x, 0.5 * (1 + ALPHA_LB * P * x)]);
+  }
+  c.line(l1, "--s1"); c.line(l2, "--s2", { dash: "6 4" });
+  c.label(0.62, Math.min(0.94, 0.5 * (1 + ALPHA_L * P * 0.75) + 0.07), "Λ → p π⁻", "--s1");
+  c.label(0.62, Math.max(0.06, 0.5 * (1 + ALPHA_LB * P * 0.75) - 0.05), "Λ̄ → p̄ π⁺", "--s2");
+  for (let i = 5; i <= 95; i += 15) {
+    const x = -1 + i / 50;
+    c.hover(x, 0.5 * (1 + ALPHA_L * P * x), `<span class="t">Λ</span> cos θ ${fmt(x, 1)} · W ${fmt(0.5 * (1 + ALPHA_L * P * x), 3)}`);
+    c.hover(x, 0.5 * (1 + ALPHA_LB * P * x), `<span class="t">Λ̄</span> cos θ ${fmt(x, 1)} · W ${fmt(0.5 * (1 + ALPHA_LB * P * x), 3)}`);
+  }
+  legend("dec-legend", [{ c: "--s1", t: "Λ  (α = +0.747)" }, { c: "--s2", t: "Λ̄  (α = −0.757)" }]);
+}
+$("dec-p").addEventListener("input", drawDecay);
+
+/* ============================================================
+   §5 cos θ* Monte Carlo + fit
+   ============================================================ */
+function sampleCosTheta(aP, n) {
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random();
+    if (Math.abs(aP) < 1e-9) { out[i] = 2 * u - 1; continue; }
+    const disc = Math.sqrt(Math.max(0.25 - aP * (0.5 - 0.25 * aP - u), 0));
+    out[i] = Math.max(-1, Math.min(1, (-0.5 + disc) / (0.5 * aP)));
+  }
+  return out;
+}
+function drawCosTheta() {
+  const P = +$("ct-p").value;
+  const N = Math.round(10 ** (+$("ct-n").value));
+  $("ct-p-out").textContent = fmt(P, 3);
+  $("ct-n-out").textContent = N.toLocaleString("en-US");
+  const aP = ALPHA_PROD * P;
+  const vals = sampleCosTheta(aP, N);
+  const nb = 20, counts = new Array(nb).fill(0);
+  for (let i = 0; i < N; i++) counts[Math.min(nb - 1, Math.floor((vals[i] + 1) / 2 * nb))]++;
+  const bw = 2 / nb;
+  const dens = counts.map(k => k / (N * bw));
+  const derr = counts.map(k => Math.sqrt(Math.max(k, 1)) / (N * bw));
+  // weighted LS fit: y = 0.5 + (0.5*ALPHA_PROD*Phat) x
+  let swx2 = 0, swxy = 0;
+  for (let i = 0; i < nb; i++) {
+    const x = -1 + (i + 0.5) * bw, w = 1 / (derr[i] * derr[i]);
+    swx2 += w * x * x; swxy += w * x * (dens[i] - 0.5);
+  }
+  const cc = 0.5 * ALPHA_PROD;
+  const Phat = swxy / (cc * swx2), Perr = 1 / Math.sqrt(cc * cc * swx2);
+  $("ct-fit").textContent = fmt(Phat, 3) + " ± " + fmt(Perr, 3);
+  $("ct-sig").textContent = fmt(Math.abs(Phat) / Perr, 1) + " σ";
+
+  const ymax = Math.max(0.62, ...dens.map((d, i) => d + derr[i])) * 1.05;
+  const c = chart($("ct-chart"), {
+    h: 300, x: [-1, 1], y: [0.36, ymax],
+    xlab: "cos θ*", ylab: "(1/N) dN/d cos θ*",
+    aria: "Sampled cos theta star distribution with fit",
+    xticks: [-1, -0.5, 0, 0.5, 1],
+    yticks: [0.4, 0.5, 0.6].filter(v => v < ymax),
+  });
+  for (let i = 0; i < nb; i++) {
+    const x0v = -1 + i * bw, x1v = x0v + bw, xm = (x0v + x1v) / 2;
+    c.bar(x0v, x1v, dens[i], "--s1", 0.35);
+    c.errbar(xm, dens[i], derr[i], "--s1");
+    c.hover(xm, dens[i], `<span class="t">bin ${fmt(x0v, 1)}…${fmt(x1v, 1)}</span><br>${counts[i].toLocaleString("en-US")} pairs · ${fmt(dens[i], 3)} ± ${fmt(derr[i], 3)}`);
+  }
+  c.line([[-1, 0.5 * (1 - aP)], [1, 0.5 * (1 + aP)]], "--s3", { w: 2, dash: "6 4" });
+  const aPf = ALPHA_PROD * Phat;
+  c.line([[-1, 0.5 * (1 - aPf)], [1, 0.5 * (1 + aPf)]], "--s2", { w: 2.5 });
+  legend("ct-legend", [
+    { c: "--s1", t: "sampled pairs" },
+    { c: "--s2", t: "fit → P̂" },
+    { c: "--s3", t: "true P" },
+  ]);
+}
+$("ct-p").addEventListener("input", drawCosTheta);
+$("ct-n").addEventListener("input", drawCosTheta);
+$("ct-resample").addEventListener("click", drawCosTheta);
+
+/* ============================================================
+   §6 Decoherence explorable
+   ============================================================ */
+function fsigInterp(dr) {
+  const xs = RUN.bins, ys = RUN.fsig;
+  if (dr <= xs[0]) return ys[0];
+  if (dr >= xs[xs.length - 1]) return ys[ys.length - 1];
+  for (let i = 0; i < xs.length - 1; i++) {
+    if (dr <= xs[i + 1]) {
+      const f = (dr - xs[i]) / (xs[i + 1] - xs[i]);
+      return ys[i] + f * (ys[i + 1] - ys[i]);
+    }
+  }
+  return ys[ys.length - 1];
+}
+function drawDecoherence() {
+  const s = +$("dr-s").value, f = +$("dr-f").value;
+  $("dr-s-out").textContent = fmt(s, 2);
+  $("dr-f-out").textContent = fmt(f, 2);
+  const feff = (1 - f) + f / 9, P0 = feff * feff / 3;
+  const intr = [], meas = [];
+  for (let i = 0; i <= 120; i++) {
+    const dr = i * 3 / 120, D = Math.exp(-dr * dr / (2 * s * s));
+    intr.push([dr, P0 * D]);
+    meas.push([dr, P0 * D * fsigInterp(dr)]);
+  }
+  const c = chart($("dr-chart"), {
+    h: 310, x: [0, 3], y: [-0.02, 0.36],
+    xlab: "ΔR = √(Δy² + Δφ²)", ylab: "P(ΔR)",
+    aria: "Pair spin correlation versus separation",
+    xticks: [0, 0.5, 1, 1.5, 2, 2.5, 3], yticks: [0, 0.1, 0.2, 0.3],
+  });
+  c.hline(0, "--axis", { w: 1 });
+  c.hline(1 / 3, "--axis", { dash: "3 5", w: 1 });
+  c.label(2.35, 0.345, "P = 1/3 (no dilution)", "--ink-3");
+  c.area(meas, "--s2", 0.10);
+  c.line(intr, "--s1", { w: 2.5 });
+  c.line(meas, "--s2", { w: 2.5 });
+  c.dot(0.25, STAR.P, "--star", 5.5);
+  c.errbar(0.25, STAR.P, STAR.err, "--star");
+  c.label(0.34, STAR.P + 0.028, "STAR", "--star");
+  c.label(1.32, Math.max(0.03, P0 * Math.exp(-1.6 * 1.6 / (2 * s * s)) + 0.035), "intrinsic", "--s1");
+  c.label(0.9, Math.max(0.015, P0 * Math.exp(-0.9 * 0.9 / (2 * s * s)) * fsigInterp(0.9) - 0.032), "measured", "--s2");
+  for (let i = 6; i < intr.length; i += 14) {
+    c.hover(intr[i][0], intr[i][1], `<span class="t">intrinsic</span> ΔR ${fmt(intr[i][0], 2)} · P ${fmt(intr[i][1], 3)}`);
+    c.hover(meas[i][0], meas[i][1], `<span class="t">measured</span> ΔR ${fmt(meas[i][0], 2)} · P ${fmt(meas[i][1], 3)}`);
+  }
+  c.hover(0.25, STAR.P, `<span class="t">STAR</span> 0.181 ± 0.041`);
+  legend("dr-legend", [
+    { c: "--s1", t: "intrinsic (same-origin)" },
+    { c: "--s2", t: "measured (× f_sig from 200k run)" },
+    { c: "--star", t: "STAR 2026", pt: true },
+  ]);
+}
+$("dr-s").addEventListener("input", drawDecoherence);
+$("dr-f").addEventListener("input", drawDecoherence);
+
+/* ============================================================
+   §7 CHSH under decoherence
+   ============================================================ */
+function drawBell() {
+  const s = +$("bell-s").value;
+  $("bell-s-out").textContent = fmt(s, 2);
+  const T = 2 * Math.SQRT2;
+  const win = s * Math.sqrt(Math.LN2);
+  $("bell-win").textContent = "ΔR < " + fmt(win, 2);
+  const c = chart($("bell-chart"), {
+    h: 310, x: [0, 3], y: [0, 3.1],
+    xlab: "ΔR of the pair", ylab: "CHSH  S",
+    aria: "CHSH S versus separation under decoherence",
+    xticks: [0, 0.5, 1, 1.5, 2, 2.5, 3], yticks: [0, 1, 2, 3],
+  });
+  c.vband(0, win, "--s5", 0.10);
+  const q = [];
+  for (let i = 0; i <= 120; i++) {
+    const dr = i * 3 / 120;
+    q.push([dr, T * Math.exp(-dr * dr / (2 * s * s))]);
+  }
+  c.hline(T, "--axis", { dash: "3 5", w: 1 });
+  c.label(2.02, T + 0.07, "Tsirelson 2√2", "--ink-3");
+  c.hline(2, "--s4", { dash: "7 4", w: 1.8 });
+  c.label(2.25, 2.07, "classical bound", "--s4");
+  c.line(q, "--s5", { w: 2.5 });
+  c.label(0.15, Math.min(2.95, T * Math.exp(-0.15 * 0.15 / (2 * s * s)) + 0.12), "quantum singlet", "--s5");
+  c.hline(2 * Math.SQRT2 / 3, "--s1", { w: 2 });
+  c.label(1.95, 2 * Math.SQRT2 / 3 + 0.09, "classical vector model 0.94", "--s1");
+  for (let i = 4; i < q.length; i += 12) c.hover(q[i][0], q[i][1], `<span class="t">singlet</span> ΔR ${fmt(q[i][0], 2)} · S ${fmt(q[i][1], 2)}`);
+  legend("bell-legend", [
+    { c: "--s5", t: "quantum singlet · 2√2 D(ΔR)" },
+    { c: "--s1", t: "classical spin vectors (random axis)" },
+    { c: "--s4", t: "local-realism bound S = 2" },
+  ]);
+}
+$("bell-s").addEventListener("input", drawBell);
+
+/* ============================================================
+   §8 Real simulation results
+   ============================================================ */
+function drawResults() {
+  const c = chart($("res-chart"), {
+    h: 330, x: [0, 3], y: [-0.28, 0.42],
+    xlab: "ΔR", ylab: "P per ΔR bin",
+    aria: "Simulated spin correlation versus separation with controls",
+    xticks: [0, 0.5, 1, 1.5, 2, 2.5, 3], yticks: [-0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4],
+  });
+  c.hline(0, "--axis", { w: 1 });
+  // model curve: intrinsic × measured f_sig
+  const feff = 0.75 + 0.25 / 9, P0 = feff * feff / 3;
+  const model = [];
+  for (let i = 0; i <= 120; i++) {
+    const dr = i * 3 / 120;
+    model.push([dr, P0 * Math.exp(-dr * dr / (2 * 0.8 * 0.8)) * fsigInterp(dr)]);
+  }
+  c.line(model, "--s3", { dash: "6 4", w: 2 });
+  // controls (offset slightly for legibility)
+  RUN.bins.forEach((b, i) => {
+    c.errbar(b - 0.05, RUN.LL.P[i], RUN.LL.err[i], "--ctrl");
+    c.dot(b - 0.05, RUN.LL.P[i], "--ctrl", 4, true);
+    c.hover(b - 0.05, RUN.LL.P[i], `<span class="t">ΛΛ control</span> ΔR ${fmt(b, 2)}<br>P ${fmt(RUN.LL.P[i], 3)} ± ${fmt(RUN.LL.err[i], 3)}`);
+    c.errbar(b + 0.05, RUN.LbLb.P[i], RUN.LbLb.err[i], "--ctrl");
+    c.dot(b + 0.05, RUN.LbLb.P[i], "--ctrl", 4, true);
+    c.hover(b + 0.05, RUN.LbLb.P[i], `<span class="t">Λ̄Λ̄ control</span> ΔR ${fmt(b, 2)}<br>P ${fmt(RUN.LbLb.P[i], 3)} ± ${fmt(RUN.LbLb.err[i], 3)}`);
+  });
+  // signal
+  RUN.bins.forEach((b, i) => {
+    c.errbar(b, RUN.LLbar.P[i], RUN.LLbar.err[i], "--s1");
+    c.dot(b, RUN.LLbar.P[i], "--s1", 5.5);
+    c.hover(b, RUN.LLbar.P[i], `<span class="t">ΛΛ̄</span> ΔR ${fmt(b, 2)}<br>P ${fmt(RUN.LLbar.P[i], 3)} ± ${fmt(RUN.LLbar.err[i], 3)}`);
+  });
+  // STAR
+  c.dot(0.25, STAR.P, "--star", 5.5);
+  c.errbar(0.25, STAR.P, STAR.err, "--star");
+  c.hover(0.25, STAR.P, `<span class="t">STAR</span> 0.181 ± 0.041`);
+  c.label(0.36, 0.30, "STAR", "--star");
+  legend("res-legend", [
+    { c: "--s1", t: "ΛΛ̄ (simulated)", pt: true },
+    { c: "--ctrl", t: "ΛΛ / Λ̄Λ̄ controls", pt: true, open: true },
+    { c: "--s3", t: "decoherence × f_sig model" },
+    { c: "--star", t: "STAR 2026", pt: true },
+  ]);
+  $("res-p").textContent = fmt(RUN.P_short, 3) + " ± " + fmt(RUN.P_short_err, 3);
+  $("res-f").textContent = fmt(RUN.f_short, 2);
+}
+
+/* ---------- boot ---------- */
+function drawAll() {
+  drawSchwinger(); drawLund(); drawDecay(); drawCosTheta(); drawDecoherence(); drawBell(); drawResults();
+}
+drawAll();
+</script>
+</body>
+</html>

@@ -48,9 +48,9 @@ STAR_ERR = float(np.hypot(0.035, 0.022))
 ALPHA_PROD = ALPHA_LAMBDA * ALPHA_LAMBDA_BAR
 
 HYP_COLORS = {
-    PairSpinHypothesis.ALIGNED: "royalblue",
-    PairSpinHypothesis.SINGLET: "crimson",
-    PairSpinHypothesis.UNCORRELATED: "0.45",
+    PairSpinHypothesis.ALIGNED: "#2a78d6",       # series blue (plotstyle s1)
+    PairSpinHypothesis.SINGLET: "#e87ba4",       # series magenta (plotstyle s5)
+    PairSpinHypothesis.UNCORRELATED: "#848c9e",  # muted ink
 }
 HYP_LABELS = {
     PairSpinHypothesis.ALIGNED: "aligned (triplet)",

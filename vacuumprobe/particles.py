@@ -150,7 +150,7 @@ LAMBDA = ParticleData(
         DecayChannel(
             daughters=(2112, 111),  # n + pi0
             branching_ratio=0.358,
-            alpha=0.747,
+            alpha=0.693,  # PDG 2024: alpha_0 = +0.693 +/- 0.047
         ),
     ),
 )
@@ -166,7 +166,7 @@ LAMBDA_BAR = ParticleData(
         DecayChannel(
             daughters=(-2112, 111),  # n-bar + pi0 (pi0 is self-conjugate)
             branching_ratio=0.358,
-            alpha=-0.757,
+            alpha=-0.693,  # charge conjugate of PDG 2024 alpha_0 = +0.693
         ),
     ),
 )
@@ -201,7 +201,8 @@ PHOTON = ParticleData(
 # --- Particle registry ---
 
 _ALL_PARTICLES = [
-    U_QUARK, D_QUARK, S_QUARK, U_ANTIQUARK, D_ANTIQUARK, S_ANTIQUARK,
+    U_QUARK, D_QUARK, S_QUARK, C_QUARK,
+    U_ANTIQUARK, D_ANTIQUARK, S_ANTIQUARK, C_ANTIQUARK,
     ELECTRON, POSITRON,
     PI_PLUS, PI_MINUS, PI_ZERO, K_PLUS, K_MINUS, K_ZERO_SHORT,
     PROTON, ANTIPROTON, NEUTRON, ANTINEUTRON,

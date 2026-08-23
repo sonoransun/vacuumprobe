@@ -13,12 +13,11 @@ from __future__ import annotations
 
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 
 from ..config import CollisionType, SimulationConfig
-from .runner import (
-    STAR_ERR, STAR_P, run_system, save_study,
-    _style_ax, _LEGEND_KW, _FONT,
-)
+from ..plotstyle import COLORS, brand, style_ax, zero_line
+from .runner import STAR_ERR, STAR_P, run_system, save_study
 
 SQRT_S = [62.4, 200.0, 510.0, 900.0]
 
@@ -39,7 +38,7 @@ def run(args) -> None:
     P = np.array([r.P_short["LLbar"][0] for r in rows])
     P_err = np.array([r.P_short["LLbar"][1] for r in rows])
 
-    fig, axes = plt.subplots(1, 3, figsize=(17, 5.5))
+    fig, axes = plt.subplots(2, 2, figsize=(11.5, 8), sharex=True)
     payload = {
         "seed": args.seed, "n_events_per_point": n_ev, "sqrt_s": SQRT_S,
         "candidates_per_event": cand, "short_pairs_per_event": pairs,
@@ -49,34 +48,64 @@ def run(args) -> None:
                  "energy-independent in this model"),
     }
 
-    ax = axes[0]
-    ax.semilogx(SQRT_S, cand, "o-", color="#1f77b4", markersize=8,
-                label=r"$\Lambda$ candidates / event ($|y|<1$)")
-    ax.semilogx(SQRT_S, pairs, "s-", color="seagreen", markersize=8,
-                label="short-range pairs / event")
-    _style_ax(ax, r"$\sqrt{s}$ (GeV)", "Yield per event",
-              "Yields grow with multiplicity")
-    ax.legend(**_LEGEND_KW)
+    # Display-only statistical bands (Poisson counts, binomial fraction)
+    n_short = np.array([r.n_pairs_short["LLbar"] for r in rows], dtype=float)
+    cand_err = np.sqrt(cand * n_ev) / n_ev
+    pairs_err = np.sqrt(np.maximum(n_short, 1.0)) / n_ev
+    f_sig_err = np.sqrt(np.clip(f_sig * (1 - f_sig), 0, None)
+                        / np.maximum(n_short, 1.0))
 
-    ax = axes[1]
-    ax.semilogx(SQRT_S, f_sig, "o-", color="#d62728", markersize=8)
-    _style_ax(ax, r"$\sqrt{s}$ (GeV)", "Short-range signal fraction",
-              "Purity falls slowly as multiplicity rises")
-    ax.set_ylim(0, 1)
+    s1 = COLORS["s1"]
+    point_kw = dict(fmt="o-", color=s1, markersize=6.5, lw=2, capsize=2.5,
+                    markeredgecolor=COLORS["surface"], markeredgewidth=1,
+                    zorder=3)
 
-    ax = axes[2]
-    ax.errorbar(SQRT_S, P, yerr=P_err, fmt="o-", color="royalblue",
-                markersize=8, capsize=4, label="simulation")
-    ax.axhspan(STAR_P - STAR_ERR, STAR_P + STAR_ERR, color="orange",
-               alpha=0.2, label="STAR band (200 GeV)")
-    ax.axhline(0, color="0.55", ls="--", lw=0.8)
-    ax.set_xscale("log")
-    _style_ax(ax, r"$\sqrt{s}$ (GeV)",
-              r"$P_{\Lambda\bar{\Lambda}}$ (short-range)",
-              "Signal is stable in energy (multiplicity-driven drift)")
-    ax.legend(**_LEGEND_KW)
+    def _panel(ax, y, yerr, ylabel, title):
+        ax.fill_between(SQRT_S, y - yerr, y + yerr, color=s1, alpha=0.12,
+                        lw=0, zorder=2)
+        ax.errorbar(SQRT_S, y, yerr=yerr, **point_kw)
+        style_ax(ax, None, ylabel, title)
+        ax.set_xscale("log")
+        ax.set_xlim(48, 1150)
+        ax.set_xticks(SQRT_S)
+        ax.set_xticklabels([f"{s:g}" for s in SQRT_S])
+        ax.xaxis.set_minor_locator(plt.NullLocator())
 
-    fig.suptitle("Energy scan: pp collisions from 62.4 to 900 GeV",
-                 fontsize=_FONT["suptitle"], fontweight="bold")
-    fig.tight_layout()
+    _panel(axes[0, 0], cand, cand_err,
+           r"$\Lambda$ candidates / event ($|y| < 1$)",
+           "Yields grow with multiplicity")
+
+    _panel(axes[0, 1], pairs, pairs_err,
+           r"short-range $\Lambda\bar{\Lambda}$ pairs / event",
+           "Short-range pairs track the yield")
+
+    _panel(axes[1, 0], f_sig, f_sig_err,
+           "short-range signal fraction",
+           "Purity falls slowly as multiplicity rises")
+    axes[1, 0].set_ylim(0, 1)
+
+    ax = axes[1, 1]
+    _panel(ax, P, P_err, r"$P_{\Lambda\bar{\Lambda}}$ (short-range)",
+           "The signal is stable in energy")
+    zero_line(ax)
+    ax.errorbar([200.0 * 1.06], [STAR_P], yerr=[STAR_ERR], fmt="D",
+                color=COLORS["star"], markersize=7, capsize=2.5,
+                markeredgecolor=COLORS["surface"], markeredgewidth=1,
+                zorder=4)
+    ax.annotate("STAR (200 GeV)", xy=(200.0 * 1.06, STAR_P + STAR_ERR),
+                xytext=(0, 7), textcoords="offset points", ha="center",
+                fontsize=9.5, color=COLORS["star"])
+    ax.annotate("simulation", xy=(510.0, float(P[2] - P_err[2])),
+                xytext=(0, -9), textcoords="offset points", ha="center",
+                va="top", fontsize=9.5, color=s1)
+    ax.set_ylim(min(-0.02, float((P - P_err).min()) - 0.02),
+                max(0.26, STAR_P + STAR_ERR + 0.06))
+
+    for a in axes[1]:
+        a.set_xlabel(r"$\sqrt{s}$ (GeV)")
+
+    fig.suptitle("Energy scan: pp collisions from 62.4 to 900 GeV")
+    fig.tight_layout(rect=(0, 0.035, 1, 0.965))
+    brand(fig, note=f"pp {SQRT_S[0]:g}-{SQRT_S[-1]:g} GeV - "
+                    f"{n_ev // 1000}k events/point - seed {args.seed}")
     save_study("energy_scan", fig, payload, args.output)

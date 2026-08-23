@@ -19,7 +19,8 @@ from .config import SimulationConfig
 from .collisions import CollisionEvent
 from .kinematics import delta_r, delta_phi
 from .observables import (
-    cos_theta_star_from_daughters,
+    cos_theta_star_from_directions,
+    daughter_rest_frame_direction,
     extract_polarization,
     sample_cos_theta_star,
 )
@@ -32,6 +33,19 @@ def _is_same_origin(p: "PairInfo") -> bool:
     """MC truth: both particles came from the same Schwinger pair."""
     return (p.lambda1.origin_pair is not None and
             p.lambda1.origin_pair == p.lambda2.origin_pair)
+
+
+@dataclass(slots=True)
+class _Candidate:
+    """Per-particle cache for the pair loops: cut kinematics plus (in
+    physical decay mode) the daughter's rest-frame direction, computed
+    once per candidate instead of once per pair."""
+    particle: GeneratedParticle
+    pt: float
+    y: float
+    phi: float
+    v: Optional[np.ndarray]  # daughter direction in the parent rest frame
+    n: float                 # |v|
 
 
 @dataclass
@@ -150,10 +164,46 @@ class SpinCorrelationAnalyzer:
 
         hypothesis = self.config.spin.pair_spin_hypothesis
 
-        def _cos_theta_star(p1: GeneratedParticle, p2: GeneratedParticle) -> float:
+        def _select_and_cache(particles: list[GeneratedParticle]) -> list[_Candidate]:
+            """Apply cuts and cache each survivor's per-particle work.
+
+            Safe in "physical" mode because the analyzer consumes no RNG;
+            in "truth" mode only the (RNG-free) kinematics are cached and
+            the per-pair sampling keeps its exact consumption order.
+            """
+            out = []
+            for p in particles:
+                mom = p.momentum
+                pt_val = mom.pt
+                y = mom.rapidity
+                if not (self.cuts.pt_min <= pt_val <= self.cuts.pt_max and
+                        abs(y) <= self.cuts.rapidity_max):
+                    continue
+                if use_daughters:
+                    v, n = daughter_rest_frame_direction(p)
+                else:
+                    v, n = None, 0.0
+                out.append(_Candidate(p, pt_val, y, mom.phi, v, n))
+            return out
+
+        def _pair(c1: _Candidate, c2: _Candidate, pair_type: str) -> PairInfo:
+            dy = abs(c1.y - c2.y)
+            dphi = abs(delta_phi(c1.phi, c2.phi))
+            dr = delta_r(c1.y, c1.phi, c2.y, c2.phi)
+            is_short = (dy < self.cuts.short_range_dy and
+                        dphi < self.cuts.short_range_dphi)
             if use_daughters:
-                return cos_theta_star_from_daughters(p1, p2)
-            return sample_cos_theta_star(p1, p2, self.rng, hypothesis)
+                cts = cos_theta_star_from_directions(c1.v, c1.n, c2.v, c2.n)
+            else:
+                cts = sample_cos_theta_star(c1.particle, c2.particle,
+                                            self.rng, hypothesis)
+            return PairInfo(
+                lambda1=c1.particle, lambda2=c2.particle,
+                pair_type=pair_type,
+                delta_y=dy, delta_phi_val=dphi, delta_r_val=dr,
+                is_short_range=is_short,
+                cos_theta_star=cts,
+            )
 
         # Collect Lambda kinematics
         all_lambda_pt = []
@@ -164,58 +214,34 @@ class SpinCorrelationAnalyzer:
             all_mult.append(event.multiplicity)
 
             # Get Lambdas and Lambda-bars passing cuts
-            lambdas = [p for p in event.lambdas if self.passes_cuts(p)]
-            lambda_bars = [p for p in event.lambda_bars if self.passes_cuts(p)]
+            lambdas = _select_and_cache(event.lambdas)
+            lambda_bars = _select_and_cache(event.lambda_bars)
 
             for lam in lambdas:
-                all_lambda_pt.append(lam.momentum.pt)
-                all_lambda_y.append(lam.momentum.rapidity)
+                all_lambda_pt.append(lam.pt)
+                all_lambda_y.append(lam.y)
             for lbar in lambda_bars:
-                all_lambda_pt.append(lbar.momentum.pt)
-                all_lambda_y.append(lbar.momentum.rapidity)
+                all_lambda_pt.append(lbar.pt)
+                all_lambda_y.append(lbar.y)
 
             # Form Lambda-Lambda-bar pairs
             for lam in lambdas:
                 for lbar in lambda_bars:
-                    is_short, dy, dphi, dr = self.classify_pair(lam, lbar)
-                    cts = _cos_theta_star(lam, lbar)
-                    all_pairs["LLbar"].append(PairInfo(
-                        lambda1=lam, lambda2=lbar,
-                        pair_type="LLbar",
-                        delta_y=dy, delta_phi_val=dphi, delta_r_val=dr,
-                        is_short_range=is_short,
-                        cos_theta_star=cts,
-                    ))
+                    all_pairs["LLbar"].append(_pair(lam, lbar, "LLbar"))
 
             # Form Lambda-Lambda pairs
             for i in range(len(lambdas)):
                 for j in range(i + 1, len(lambdas)):
-                    is_short, dy, dphi, dr = self.classify_pair(
-                        lambdas[i], lambdas[j]
+                    all_pairs["LL"].append(
+                        _pair(lambdas[i], lambdas[j], "LL")
                     )
-                    cts = _cos_theta_star(lambdas[i], lambdas[j])
-                    all_pairs["LL"].append(PairInfo(
-                        lambda1=lambdas[i], lambda2=lambdas[j],
-                        pair_type="LL",
-                        delta_y=dy, delta_phi_val=dphi, delta_r_val=dr,
-                        is_short_range=is_short,
-                        cos_theta_star=cts,
-                    ))
 
             # Form Lambda-bar-Lambda-bar pairs
             for i in range(len(lambda_bars)):
                 for j in range(i + 1, len(lambda_bars)):
-                    is_short, dy, dphi, dr = self.classify_pair(
-                        lambda_bars[i], lambda_bars[j]
+                    all_pairs["LbarLbar"].append(
+                        _pair(lambda_bars[i], lambda_bars[j], "LbarLbar")
                     )
-                    cts = _cos_theta_star(lambda_bars[i], lambda_bars[j])
-                    all_pairs["LbarLbar"].append(PairInfo(
-                        lambda1=lambda_bars[i], lambda2=lambda_bars[j],
-                        pair_type="LbarLbar",
-                        delta_y=dy, delta_phi_val=dphi, delta_r_val=dr,
-                        is_short_range=is_short,
-                        cos_theta_star=cts,
-                    ))
 
         # Store kinematics
         result.lambda_pt = np.array(all_lambda_pt) if all_lambda_pt else np.array([])

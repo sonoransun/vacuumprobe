@@ -8,8 +8,10 @@ kinematic distributions.
 
 from __future__ import annotations
 
+import multiprocessing
+from dataclasses import dataclass, field, replace
+
 import numpy as np
-from dataclasses import dataclass, field
 
 from .config import SimulationConfig, CollisionType
 from .kinematics import two_body_decay_polarized
@@ -27,6 +29,12 @@ class CollisionEvent:
     collision_type: CollisionType
     sqrt_s: float
     particles: list[GeneratedParticle] = field(default_factory=list)
+    # Event metadata, set for HEAVY_ION events only (None otherwise):
+    # sampled impact-parameter fraction b/b_max in [0, 1], number of
+    # simulated binary collisions, and reaction-plane azimuth (radians).
+    impact_parameter_frac: float | None = None
+    n_coll: int | None = None
+    reaction_plane_psi: float | None = None
 
     @property
     def multiplicity(self) -> int:
@@ -84,6 +92,7 @@ class CollisionSimulator:
     def generate_event(self, event_id: int) -> CollisionEvent:
         """Generate a single collision event based on configuration."""
         ctype = self.config.collision_type
+        b_frac = n_coll = psi = None
 
         if ctype == CollisionType.PP:
             particles = self.event_gen.generate_pp_event(self.config.sqrt_s)
@@ -92,11 +101,11 @@ class CollisionSimulator:
         elif ctype == CollisionType.HEAVY_ION:
             hi = self.config.heavy_ion
             # Minimum-bias impact parameter: dP(b) ~ b up to b_max
-            b_frac = np.sqrt(self.rng.random())
+            b_frac = float(np.sqrt(self.rng.random()))
             # Glauber-shaped centrality dependence of binary collisions
             n_coll_mean = hi.n_coll_central * (1.0 - b_frac**2) ** 2
             # Only ~10% of the binary collisions are simulated for tractability
-            n_coll = max(1, self.rng.poisson(max(n_coll_mean, 1.0) / 10.0))
+            n_coll = int(max(1, self.rng.poisson(max(n_coll_mean, 1.0) / 10.0)))
 
             # Vorticity-driven global polarization: grows toward peripheral
             # collisions (larger angular momentum), directed along the
@@ -130,6 +139,9 @@ class CollisionSimulator:
             collision_type=ctype,
             sqrt_s=self.config.sqrt_s,
             particles=particles,
+            impact_parameter_frac=b_frac,
+            n_coll=n_coll,
+            reaction_plane_psi=psi,
         )
 
     def _decay_lambda(self, particle: GeneratedParticle) -> None:
@@ -161,19 +173,31 @@ class CollisionSimulator:
         particle.daughters = (baryon.boost(beta), pion.boost(beta))
 
     def generate_events(self, n_events: int | None = None,
-                        progress_callback=None) -> list[CollisionEvent]:
+                        progress_callback=None,
+                        workers: int | None = None) -> list[CollisionEvent]:
         """Generate multiple collision events.
 
         Args:
             n_events: Number of events (defaults to config.n_events).
             progress_callback: Optional callable(current, total) for progress.
+                In parallel mode it fires once per completed chunk.
+            workers: None (default) generates serially from this simulator's
+                single RNG stream. N > 1 splits the events into N contiguous
+                chunks generated in parallel processes, each from its own
+                RNG seeded via SeedSequence(config.random_seed).spawn(N).
+                Parallel results are deterministic given (seed, workers) but
+                differ from serial single-stream results (and from other
+                worker counts) because the RNG streams differ.
 
         Returns:
-            List of CollisionEvent objects.
+            List of CollisionEvent objects (event_id 0..n-1 in order).
         """
-        n = n_events or self.config.n_events
-        events = []
+        n = n_events if n_events is not None else self.config.n_events
 
+        if workers is not None and workers > 1:
+            return self._generate_events_parallel(n, workers, progress_callback)
+
+        events = []
         for i in range(n):
             event = self.generate_event(i)
             events.append(event)
@@ -181,3 +205,42 @@ class CollisionSimulator:
                 progress_callback(i + 1, n)
 
         return events
+
+    def _generate_events_parallel(self, n: int, workers: int,
+                                  progress_callback=None) -> list[CollisionEvent]:
+        """Generate n events across `workers` spawned processes."""
+        children = np.random.SeedSequence(self.config.random_seed).spawn(workers)
+        base, extra = divmod(n, workers)
+        chunks = []
+        offset = 0
+        for w in range(workers):
+            size = base + (1 if w < extra else 0)
+            if size == 0:
+                continue
+            # Draw the child seed as an integer so the worker's config
+            # stays a plain SimulationConfig.
+            child_seed = int(children[w].generate_state(1, np.uint64)[0])
+            chunks.append((replace(self.config, random_seed=child_seed),
+                           offset, size))
+            offset += size
+
+        ctx = multiprocessing.get_context("spawn")
+        events = []
+        with ctx.Pool(processes=len(chunks)) as pool:
+            for chunk_events in pool.imap(_generate_event_chunk, chunks):
+                events.extend(chunk_events)
+                if progress_callback:
+                    progress_callback(len(events), n)
+        return events
+
+
+def _generate_event_chunk(
+    chunk: tuple[SimulationConfig, int, int],
+) -> list[CollisionEvent]:
+    """Worker for parallel generation: one contiguous block of event ids.
+
+    Top-level so it is picklable under the spawn start method.
+    """
+    config, offset, size = chunk
+    simulator = CollisionSimulator(config)
+    return [simulator.generate_event(offset + i) for i in range(size)]

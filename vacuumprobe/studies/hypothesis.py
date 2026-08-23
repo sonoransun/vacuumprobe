@@ -16,14 +16,20 @@ import matplotlib.pyplot as plt
 
 from ..config import PairSpinHypothesis
 from ..observables import extract_polarization
+from ..plotstyle import COLORS, LEGEND_KW, brand, ref_line, style_ax, zero_line
 from ..spin import expected_correlation_su6
 from .runner import (
     HYP_COLORS, STAR_ERR, STAR_P,
     get_pair_arrays, replay_correlations, sample_costheta_from_P,
-    save_study, truth_estimate, _style_ax, _LEGEND_KW, _FONT,
+    save_study, truth_estimate,
 )
 
 H = PairSpinHypothesis
+
+
+def _label(ax, x, y, text, color, ha="left", va="center", size=9.5):
+    """Direct series label in the series color (house rule: no legend)."""
+    ax.annotate(text, (x, y), ha=ha, va=va, fontsize=size, color=color)
 
 
 def run(args) -> None:
@@ -41,7 +47,7 @@ def run(args) -> None:
          HYP_COLORS[H.UNCORRELATED], "-"),
     ]
 
-    fig, axes = plt.subplots(1, 3, figsize=(18, 5.5))
+    fig, axes = plt.subplots(1, 3, figsize=(16.8, 5.4))
     payload: dict = {"n_events": pa.n_events, "seed": pa.seed,
                      "n_short_pairs": int(short.sum()), "scenarios": {}}
 
@@ -53,47 +59,56 @@ def run(args) -> None:
         P = replay_correlations(pa, rng, **kw)
         P_by_scenario[name] = P
         cts = sample_costheta_from_P(P[short], rng, oversample=25)
-        ax.hist(cts, bins=bins, histtype="step", lw=2, density=True,
+        ax.hist(cts, bins=bins, histtype="step", lw=1.8, density=True,
                 color=color, ls=ls, label=name)
-    ax.axhline(0.5, color="0.6", ls=":", lw=0.8)
-    _style_ax(ax, r"$\cos\theta^*$", r"$(1/N)\,dN/d\cos\theta^*$",
-              "Short-range angular distribution")
-    ax.legend(**_LEGEND_KW)
+    ax.set_ylim(0.32, 0.70)
+    ref_line(ax, 0.5)
+    _label(ax, 0.97, 0.4835, "isotropic (1/2)", COLORS["muted"], ha="right",
+           size=8.5)
+    style_ax(ax, r"$\cos\theta^*$", r"$(1/N)\,dN/d\cos\theta^*$",
+             "Short-range angular distribution")
+    ax.legend(**LEGEND_KW, loc="upper left")
 
     # ── Panel B: inclusive short-range P per scenario vs STAR ──
     ax = axes[1]
+    ax.axhspan(STAR_P - STAR_ERR, STAR_P + STAR_ERR, color=COLORS["star"],
+               alpha=0.10, lw=0)
     for x, (name, kw, color, ls) in enumerate(scenarios):
         P = P_by_scenario[name]
         cts = sample_costheta_from_P(P[short], rng, oversample=25)
         Pfit, Perr_over = extract_polarization(cts)
         # the honest per-pair error (oversampling shrinks only decay noise)
         _, Perr = truth_estimate(P[short])
-        marker = "o" if ls == "-" else "s"
-        ax.errorbar(x, Pfit, yerr=max(Perr, Perr_over), fmt=marker,
-                    color=color, markersize=10, capsize=5,
-                    markerfacecolor="none" if ls == "--" else color)
+        open_marker = ls == "--"
+        ax.errorbar(x, Pfit, yerr=max(Perr, Perr_over), fmt="o",
+                    color=color, markersize=7, capsize=2.5,
+                    markerfacecolor=COLORS["surface"] if open_marker else color,
+                    markeredgecolor=color if open_marker else COLORS["surface"],
+                    markeredgewidth=1.4 if open_marker else 1.0)
         payload["scenarios"][name] = {
             "P_short_fit": Pfit,
             "P_short_truth": truth_estimate(P[short])[0],
         }
-    ax.axhspan(STAR_P - STAR_ERR, STAR_P + STAR_ERR, color="orange",
-               alpha=0.25, label=f"STAR: {STAR_P} ± {STAR_ERR:.3f}")
-    ax.axhline(0, color="0.55", ls="--", lw=0.8)
+    zero_line(ax)
+    ref_line(ax, STAR_P, f"STAR {STAR_P} ± {STAR_ERR:.3f}",
+             color=COLORS["star"], va="top")
     p_su6 = expected_correlation_su6()
-    ax.axhline(p_su6, color="purple", ls=":", lw=1.2,
-               label=f"SU(6) intrinsic ({p_su6:.3f})")
+    ref_line(ax, p_su6, f"SU(6) intrinsic ({p_su6:.3f})", x=0.40)
+    ref_line(ax, -1.0 / 3.0, "classical-vector bound ($-1/3$)", va="top")
+    ax.set_xlim(-0.7, 3.7)
     ax.set_xticks(range(len(scenarios)))
     ax.set_xticklabels([s[0].replace(" (", "\n(") for s in scenarios],
-                       fontsize=9)
-    _style_ax(ax, None, r"$P_{\Lambda\bar{\Lambda}}$ (short-range, inclusive)",
-              "Hypothesis discrimination vs STAR")
-    ax.legend(**_LEGEND_KW, loc="lower right")
+                       fontsize=9.5, color=COLORS["ink2"])
+    style_ax(ax, None, r"$P_{\Lambda\bar{\Lambda}}$ (short-range, inclusive)",
+             "Hypothesis discrimination vs STAR")
 
     # ── Panel C: P(Delta_R) truth curves ──
     ax = axes[2]
     dr_edges = np.linspace(0, 3.0, 11)
     dr_c = 0.5 * (dr_edges[:-1] + dr_edges[1:])
-    for name, kw, color, ls in scenarios:
+    bin_w = dr_edges[1] - dr_edges[0]
+    offsets = (-0.06, -0.02, 0.02, 0.06)  # stagger: bars never overprint
+    for (name, kw, color, ls), dx in zip(scenarios, offsets):
         P = P_by_scenario[name]
         means, errs = [], []
         for k in range(len(dr_edges) - 1):
@@ -101,19 +116,29 @@ def run(args) -> None:
             mu, sem = truth_estimate(P[m]) if m.sum() > 10 else (0.0, 0.0)
             means.append(mu)
             errs.append(sem)
-        ax.errorbar(dr_c, means, yerr=errs, fmt="o", color=color, ls=ls,
-                    markersize=4, lw=1.4, label=name)
+        ax.errorbar(dr_c + dx * bin_w, means, yerr=errs, fmt="o",
+                    color=color, ls=ls, markersize=4.5, lw=1.6, capsize=2.5,
+                    markeredgecolor=COLORS["surface"], markeredgewidth=0.8)
         payload["scenarios"][name]["P_vs_dr"] = means
     payload["dr_centers"] = dr_c
-    ax.errorbar([0.3], [STAR_P], yerr=[STAR_ERR], fmt="s", color="orange",
-                markersize=9, capsize=5, zorder=5, label="STAR (short-range)")
-    ax.axhline(0, color="0.55", ls="--", lw=0.8)
-    _style_ax(ax, r"$\Delta R$", r"$P_{\Lambda\bar{\Lambda}}$ (truth)",
-              "Correlation vs separation")
-    ax.legend(**{**_LEGEND_KW, "fontsize": 8})
+    zero_line(ax)
+    ax.errorbar([0.3], [STAR_P], yerr=[STAR_ERR], fmt="D",
+                color=COLORS["star"], markersize=7, capsize=2.5, zorder=5,
+                markeredgecolor=COLORS["surface"], markeredgewidth=1.0)
+    _label(ax, 0.42, STAR_P + 0.02, "STAR (short-range)", COLORS["star"],
+           size=9)
+    _label(ax, 0.95, 0.11, "aligned", HYP_COLORS[H.ALIGNED])
+    _label(ax, 0.32, -0.615, "singlet (quantum)", HYP_COLORS[H.SINGLET])
+    _label(ax, 0.02, -0.115, "singlet (classical)", HYP_COLORS[H.SINGLET],
+           size=9)
+    _label(ax, 0.50, -0.055, "uncorrelated", HYP_COLORS[H.UNCORRELATED])
+    ax.set_ylim(-0.68, 0.32)
+    style_ax(ax, r"$\Delta R$", r"$P_{\Lambda\bar{\Lambda}}$ (truth)",
+             "Correlation vs separation")
 
     fig.suptitle(
-        "Vacuum pair spin hypothesis: what the measurement would have seen",
-        fontsize=_FONT["suptitle"], fontweight="bold")
-    fig.tight_layout()
+        "Vacuum pair spin hypothesis: what the measurement would have seen")
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    brand(fig, note=f"pp sqrt(s)=200 GeV - {pa.n_events:,} events - "
+                    f"seed {pa.seed} - replay engine")
     save_study("hypothesis", fig, payload, args.output)

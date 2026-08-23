@@ -15,14 +15,30 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from ..config import CollisionType, HeavyIonParams, SimulationConfig
-from .runner import (
-    STAR_ERR, STAR_P, run_system, save_study,
-    _style_ax, _LEGEND_KW, _FONT,
+from .runner import STAR_ERR, STAR_P, run_system, save_study
+from ..plotstyle import (
+    COLORS, SYSTEM_COLORS, SYSTEM_LABELS, SYSTEM_MARKERS,
+    brand, style_ax, zero_line,
 )
 
 # (n_coll_central, n_events): event counts scaled for roughly constant cost
 SWEEP = [(20, 12000), (50, 10000), (100, 8000), (200, 5000),
          (400, 2500), (700, 1800), (955, 1500)]
+
+_C_AU = SYSTEM_COLORS["heavy_ion"]
+_C_PP = SYSTEM_COLORS["pp"]
+_M_AU = SYSTEM_MARKERS["heavy_ion"]
+_M_PP = SYSTEM_MARKERS["pp"]
+_GUIDE_KW = dict(color=COLORS["muted"], linestyle=(0, (4, 4)),
+                 linewidth=1.2, zorder=2)
+_PT_KW = dict(markeredgecolor=COLORS["surface"], markeredgewidth=1)
+
+
+def _pp_tag(ax, x, y, dx=6, dy=6):
+    """Small p+p identity tag next to the reference point."""
+    ax.annotate(SYSTEM_LABELS["pp"], (x, y), xytext=(dx, dy),
+                textcoords="offset points", ha="left", va="bottom",
+                fontsize=10, color=_C_PP, fontweight="semibold")
 
 
 def run(args) -> None:
@@ -56,7 +72,7 @@ def run(args) -> None:
     pairs_ev = np.array([r.n_pairs_short["LLbar"] / r.n_events
                          for _, r in rows])
 
-    fig, axes = plt.subplots(1, 3, figsize=(17, 5.5))
+    fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.4))
     payload = {
         "seed": seed,
         "systems": [name for name, _ in rows],
@@ -67,46 +83,78 @@ def run(args) -> None:
 
     # ── Panel 1: signal fraction collapse ──
     ax = axes[0]
-    ax.loglog(mult[1:], f_sig[1:], "o-", color="#d62728", markersize=7,
-              label="Au+Au (min-bias)")
-    ax.loglog(mult[0], f_sig[0], "s", color="#1f77b4", markersize=10,
-              label="p+p reference")
+    ax.loglog(mult[1:], f_sig[1:], marker=_M_AU, linestyle="-",
+              color=_C_AU, markersize=6.5, linewidth=1.8, **_PT_KW)
+    ax.loglog(mult[0], f_sig[0], marker=_M_PP, linestyle="none",
+              color=_C_PP, markersize=8, zorder=5, **_PT_KW)
+    _pp_tag(ax, mult[0], f_sig[0])
     guide = f_sig[0] * mult[0] / np.array(mult)
-    ax.loglog(mult, guide, "k:", lw=1.2, label=r"$\propto 1/\langle N\rangle$")
-    _style_ax(ax, r"Mean multiplicity $\langle N\rangle$",
-              "Short-range signal fraction",
-              "Combinatorial collapse of purity")
-    ax.legend(**_LEGEND_KW)
+    ax.loglog(mult, guide, **_GUIDE_KW)
+    ax.annotate(r"$\propto 1/\langle N\rangle$",
+                (mult[-2], guide[-2]), xytext=(4, 4),
+                textcoords="offset points", ha="left", va="bottom",
+                fontsize=9.5, color=COLORS["muted"])
+    ax.annotate("Au+Au (min-bias)", (mult[4], f_sig[4]), xytext=(8, 6),
+                textcoords="offset points", ha="left", va="bottom",
+                fontsize=9.5, color=_C_AU)
+    style_ax(ax, r"Mean multiplicity $\langle N\rangle$",
+             "Short-range signal fraction",
+             "Combinatorial collapse of purity")
 
     # ── Panel 2: inclusive P vs multiplicity ──
     ax = axes[1]
-    ax.errorbar(mult[1:], P[1:], yerr=P_err[1:], fmt="o-", color="#d62728",
-                markersize=7, capsize=4, label="Au+Au inclusive")
-    ax.errorbar(mult[0], P[0], yerr=P_err[0], fmt="s", color="#1f77b4",
-                markersize=10, capsize=4, label="p+p inclusive")
-    ax.plot(mult, P_sig, "^--", color="0.4", markersize=6,
-            label="same-origin (truth) — intact")
-    ax.axhspan(STAR_P - STAR_ERR, STAR_P + STAR_ERR, color="orange",
-               alpha=0.2, label="STAR band")
-    ax.axhline(0, color="0.55", ls="--", lw=0.8)
+    zero_line(ax)
+    ax.axhspan(STAR_P - STAR_ERR, STAR_P + STAR_ERR,
+               color=COLORS["star"], alpha=0.10, linewidth=0, zorder=1)
+    ax.axhline(STAR_P, color=COLORS["star"], linestyle=(0, (4, 4)),
+               linewidth=1.2, zorder=2)
+    ax.annotate("STAR p+p", xy=(0.985, STAR_P - STAR_ERR),
+                xycoords=("axes fraction", "data"), xytext=(0, -3),
+                textcoords="offset points", ha="right", va="top",
+                fontsize=8.5, color=COLORS["star"])
+    # Truth markers share x with the inclusive error bars: stagger by 4%
+    ax.plot(mult * 1.04, P_sig, marker=_M_AU, linestyle=(0, (4, 3)),
+            color=_C_AU, markersize=6, linewidth=1.4,
+            markerfacecolor="none", markeredgecolor=_C_AU,
+            markeredgewidth=1.2, zorder=3)
+    ax.errorbar(mult[1:], P[1:], yerr=P_err[1:], fmt=_M_AU + "-",
+                color=_C_AU, markersize=6.5, linewidth=1.8, zorder=4,
+                **_PT_KW)
+    ax.errorbar(mult[0], P[0], yerr=P_err[0], fmt=_M_PP, color=_C_PP,
+                markersize=8, zorder=5, **_PT_KW)
+    _pp_tag(ax, mult[0], P[0], dx=8, dy=-2)
+    ax.annotate("same-origin (truth): intact", (mult[-3] * 1.04, P_sig[-3]),
+                xytext=(0, 10), textcoords="offset points",
+                ha="center", va="bottom", fontsize=9.5, color=_C_AU)
+    ax.annotate("inclusive: diluted", (90.0, 0.018),
+                ha="center", va="bottom", fontsize=9.5, color=_C_AU)
     ax.set_xscale("log")
-    _style_ax(ax, r"Mean multiplicity $\langle N\rangle$",
-              r"$P_{\Lambda\bar{\Lambda}}$ (short-range)",
-              "The signal itself survives; the measurement drowns")
-    ax.legend(**{**_LEGEND_KW, "fontsize": 8.5})
+    style_ax(ax, r"Mean multiplicity $\langle N\rangle$",
+             r"$P_{\Lambda\bar{\Lambda}}$ (short-range)",
+             "The signal survives; the measurement drowns")
 
     # ── Panel 3: pair combinatorics ──
     ax = axes[2]
-    ax.loglog(mult, pairs_ev, "o-", color="seagreen", markersize=7,
-              label="short-range pairs / event")
+    ax.loglog(mult[1:], pairs_ev[1:], marker=_M_AU, linestyle="-",
+              color=_C_AU, markersize=6.5, linewidth=1.8, **_PT_KW)
+    ax.loglog(mult[0], pairs_ev[0], marker=_M_PP, linestyle="none",
+              color=_C_PP, markersize=8, zorder=5, **_PT_KW)
+    _pp_tag(ax, mult[0], pairs_ev[0], dx=6, dy=-14)
     guide2 = pairs_ev[0] * (np.array(mult) / mult[0]) ** 2
-    ax.loglog(mult, guide2, "k:", lw=1.2,
-              label=r"$\propto \langle N\rangle^2$")
-    _style_ax(ax, r"Mean multiplicity $\langle N\rangle$",
-              "Short-range pairs / event", "Combinatorial explosion")
-    ax.legend(**_LEGEND_KW)
+    ax.loglog(mult, guide2, **_GUIDE_KW)
+    ax.annotate(r"$\propto \langle N\rangle^2$",
+                (mult[-3], guide2[-3]), xytext=(-8, 4),
+                textcoords="offset points", ha="right", va="bottom",
+                fontsize=9.5, color=COLORS["muted"])
+    ax.annotate("Au+Au (min-bias)", (mult[4], pairs_ev[4]), xytext=(8, -8),
+                textcoords="offset points", ha="left", va="top",
+                fontsize=9.5, color=_C_AU)
+    style_ax(ax, r"Mean multiplicity $\langle N\rangle$",
+             "Short-range pairs / event", "Combinatorial explosion")
 
-    fig.suptitle("Centrality scan: why STAR used p+p, not Au+Au",
-                 fontsize=_FONT["suptitle"], fontweight="bold")
-    fig.tight_layout()
+    fig.suptitle("Centrality scan: why STAR used p+p, not Au+Au")
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    brand(fig, note=f"pp 20,000 events + Au+Au n_coll sweep "
+                    f"{SWEEP[0][0]}-{SWEEP[-1][0]} - sqrt(s)=200 GeV"
+                    f" - seed {seed}")
     save_study("centrality", fig, payload, args.output)

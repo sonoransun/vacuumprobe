@@ -79,7 +79,14 @@ config -> particles/kinematics -> schwinger/spin -> string_fragmentation
 | `collisions.py` | Event generation for p+p, e+e-, and heavy-ion collisions (impact-parameter-sampled centrality and vorticity polarization); polarized Lambda -> p pi decay pass |
 | `observables.py` | cos(theta\*) from boosted daughter protons (physical mode) or sampled from the analytic pair distribution (truth mode); P extraction via curve fit |
 | `analysis.py` | STAR-style analysis chain: kinematic cuts (pT, rapidity), pair finding for LLbar + same-sign controls, short/long-range classification, MC-truth signal extraction |
+| `export.py` | JSON serialization of `AnalysisResult` (`simulate --json`) |
 | `visualization.py` | Publication-quality matplotlib plots for all physics observables and model components |
+
+Model simplifications worth knowing: string endpoint flavors are decorative (the
+e+e- charge^2 flavor selection does not alter the produced hadron mix — there is
+no leading-particle effect), and "long-range" pairs are defined as the complement
+of the short-range box rather than by an independent outer cut. Every stored
+hadron is exactly on-shell (E^2 = p^2 + m^2).
 
 ## Usage
 
@@ -91,20 +98,40 @@ pip install -e .
 # Simulate p+p collisions at 200 GeV
 python -m vacuumprobe simulate --collision pp --energy 200 --events 50000
 
+# Parallel event generation (deterministic per (seed, workers), but a
+# different random stream than the serial run) and JSON export
+python -m vacuumprobe simulate --events 200000 --seed 42 --workers 4 --json output/pp200.json
+
 # Compare all collision types side by side
 python -m vacuumprobe compare --events 30000
 
 # Plot Schwinger production rates only
 python -m vacuumprobe schwinger
 
-# Full analysis with all systems and all plots
+# Full analysis with all systems and all plots (systems run in parallel processes)
 python run_analysis.py
+python run_analysis.py --events 5000       # reduced smoke run
 
 # Exploratory studies (see the Studies section below)
 python -m vacuumprobe study --list
 python -m vacuumprobe study hypothesis
-python -m vacuumprobe study all            # everything, ~5-10 minutes
+python -m vacuumprobe study all            # everything, a few minutes
+
+# Test suite
+pip install -e ".[dev]"
+python -m pytest -q                        # 41 tests, ~10 s
 ```
+
+## Interactive tutorial
+
+`docs/index.html` is a self-contained interactive tutorial and exploration of the
+physics — Schwinger flavor gate, Lund fragmentation, the self-analyzing Lambda
+decay, the cos(theta*) measurement, decoherence, a CHSH/Bell explorable, and the
+actual simulation output — with every chart computed live in the browser from the
+same formulas this package implements. Open it locally
+(`open docs/index.html`) or serve the repository with GitHub Pages
+(Settings -> Pages -> deploy from branch, folder `/docs`; a `.nojekyll` marker is
+included).
 
 ## Output guide
 
@@ -139,8 +166,8 @@ python -m vacuumprobe study all            # everything, ~5-10 minutes
 | `schwinger.string_tension` | 1.0 GeV/fm | Schwinger tunneling rate (0.197 GeV^2); sets the derived flavor suppression |
 | `schwinger.strangeness_suppression` | None (derived ~0.30) | s/u production ratio; None derives it from the Schwinger exponential at constituent masses |
 | `schwinger.pt_sigma` | 0.32 GeV | Produced-quark pT width; None derives sqrt(kappa/2pi) ~ 0.18 |
-| `lund.a` | 0.68 | Soft hadron suppression in fragmentation |
-| `lund.b` | 0.98 GeV^-2 | Hard hadron suppression in fragmentation |
+| `lund.a` | 0.68 | Hard hadron suppression: the (1-z)^a factor kills z -> 1 |
+| `lund.b` | 0.98 GeV^-2 | Soft hadron suppression: the exp(-b m_perp^2/z) factor kills z -> 0 |
 | `fragmentation.diquark_prob` | 0.15 | Baryon-pair probability per string break (Lambda yield vs combinatorial purity) |
 | `fragmentation.strange_baryon_prob` | 0.45 | Lambda/Sigma vs proton when a diquark fires |
 | `fragmentation.pair_pt_sigma` | 1.6 GeV | Common transverse boost of the pair system; main lever for the short-range signal fraction |
@@ -159,6 +186,7 @@ python -m vacuumprobe study all            # everything, ~5-10 minutes
 | Study | Tier | Question it answers |
 |-------|------|---------------------|
 | `hypothesis` | 1 | What would STAR have seen if the vacuum produced quantum singlets (P = -1), classical antiparallel pairs (P = -1/3), or uncorrelated spins — instead of aligned pairs? The sign of the slope discriminates unambiguously, and the quantum-vs-classical singlet gap is a Bell-type distinction. |
+| `bell` | 1 | The full CHSH construction on simulated decay daughters: E(a,b) recovered via the 9/(alpha alpha-bar) amplification, |S| per vacuum hypothesis against the classical bound 2 and Tsirelson's 2 sqrt(2), and the decoherence window Delta_R < sigma sqrt(ln 2) inside which a hypothetical vacuum singlet would still violate Bell. Any classical spin-vector assignment caps at 2 sqrt(2)/3 ~ 0.94; only the entangled state crosses 2. |
 | `sensitivity` | 1 | Which parameters dominate the measured signal: 1D scans in feed-down, correlated fraction and decoherence scale (Monte Carlo points on exact analytic curves), plus the chi^2 region of (feed-down x decoherence) values compatible with STAR's 0.181 +/- 0.041. |
 | `projection` | 1 | How many pairs/events establish P = 0.18 at 3 sigma / 5 sigma? Bootstrap error scaling against the analytic 3.06/sqrt(N) law. |
 | `feeddown_anatomy` | 1 | How the Sigma0-chain spin transfer propagates: pair classes P-P/P-F/F-F with correlations (1/3), (1/3)d, (1/3)d^2 for the chain factor d = 1/9, whose weighted sum reproduces `expected_correlation_su6` to ~1%. |
@@ -166,9 +194,12 @@ python -m vacuumprobe study all            # everything, ~5-10 minutes
 | `decoherence_closure` | 2 | Can the standard Gaussian fit to P(Delta_R) recover an injected decoherence scale? Only at small sigma: at large sigma the fit saturates because it starts measuring the signal-fraction falloff instead — the two effects are degenerate in the inclusive observable. |
 | `energy_scan` | 2 | pp yields, purity and signal from 62.4 to 900 GeV (energy enters via string count and rapidity width). |
 | `flavor_hierarchy` | 2 | The Schwinger flavor hierarchy with bare vs constituent masses: bare masses give s/u = 0.87 (no suppression!) — the textbook story requires constituent masses, where s/u = 0.30 emerges and charm lands at 1e-17. |
+| `vorticity` | 2 | The other spin signal in heavy ions: global Lambda polarization from fluid vorticity vs centrality, measured from decay daughters the way STAR measures it. Lambda and Lambda-bar align the same way (unlike any magnetic effect), the polarization grows toward peripheral collisions, and the yield-weighted mean closes on the configured 1%. |
 
 ## References
 
 - STAR Collaboration, "Measuring spin correlation between quarks during QCD confinement", Nature 650, 65-71 (2026). https://www.nature.com/articles/s41586-025-09920-0
 - B. Andersson et al., "The Lund model", Cambridge University Press (1998)
 - J. Schwinger, "On gauge invariance and vacuum polarization", Phys. Rev. 82, 664 (1951)
+- STAR Collaboration, "Global Lambda hyperon polarization in nuclear collisions", Nature 548, 62 (2017) — the vorticity study's subject
+- J. F. Clauser, M. A. Horne, A. Shimony, R. A. Holt, "Proposed experiment to test local hidden-variable theories", Phys. Rev. Lett. 23, 880 (1969) — the CHSH inequality used by the bell study

@@ -29,6 +29,10 @@ STUDIES: dict[str, StudySpec] = {
     "hypothesis": StudySpec(
         "hypothesis", 1,
         "Aligned vs singlet vs uncorrelated vacuum pair spins vs STAR"),
+    "bell": StudySpec(
+        "bell", 1,
+        "CHSH Bell test from decay daughters: quantum singlet vs "
+        "classical ceilings, and the decoherence window"),
     "sensitivity": StudySpec(
         "sensitivity", 1,
         "Parameter scans + STAR-compatibility chi^2 contour"),
@@ -50,6 +54,9 @@ STUDIES: dict[str, StudySpec] = {
     "flavor_hierarchy": StudySpec(
         "flavor", 2,
         "Schwinger flavor hierarchy: bare vs constituent masses"),
+    "vorticity": StudySpec(
+        "vorticity", 2,
+        "Global Lambda polarization from vorticity in Au+Au vs centrality"),
 }
 
 

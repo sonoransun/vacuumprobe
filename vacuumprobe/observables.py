@@ -99,6 +99,28 @@ def sample_cos_theta_star(
             return cos_ts
 
 
+def daughter_rest_frame_direction(
+    lam: GeneratedParticle,
+) -> tuple[np.ndarray, float]:
+    """Daughter baryon direction in its parent's rest frame, with norm.
+
+    Per-particle half of `cos_theta_star_from_daughters`, split out so an
+    analyzer can compute it once per Lambda instead of once per pair.
+    Requires the parent to have been decayed (decay_mode="physical").
+    """
+    p = lam.daughters[0].boost_to_rest_frame_of(lam.momentum)
+    v = p.p3
+    return v, np.linalg.norm(v)
+
+
+def cos_theta_star_from_directions(v1: np.ndarray, n1: float,
+                                   v2: np.ndarray, n2: float) -> float:
+    """cos(theta*) from two precomputed rest-frame daughter directions."""
+    if n1 < 1e-12 or n2 < 1e-12:
+        return 0.0
+    return float(np.clip(np.dot(v1, v2) / (n1 * n2), -1.0, 1.0))
+
+
 def cos_theta_star_from_daughters(
     lambda1: GeneratedParticle,
     lambda2: GeneratedParticle,
@@ -113,14 +135,9 @@ def cos_theta_star_from_daughters(
     t = p_hat_1 . p_hat_2 is exactly (1/2)(1 + alpha1 alpha2 [P1.P2/3] t)
     — but requires the parents to have been decayed (decay_mode="physical").
     """
-    p1 = lambda1.daughters[0].boost_to_rest_frame_of(lambda1.momentum)
-    p2 = lambda2.daughters[0].boost_to_rest_frame_of(lambda2.momentum)
-    v1, v2 = p1.p3, p2.p3
-    n1 = np.linalg.norm(v1)
-    n2 = np.linalg.norm(v2)
-    if n1 < 1e-12 or n2 < 1e-12:
-        return 0.0
-    return float(np.clip(np.dot(v1, v2) / (n1 * n2), -1.0, 1.0))
+    v1, n1 = daughter_rest_frame_direction(lambda1)
+    v2, n2 = daughter_rest_frame_direction(lambda2)
+    return cos_theta_star_from_directions(v1, n1, v2, n2)
 
 
 def extract_polarization(cos_theta_star_values: np.ndarray,

@@ -62,6 +62,20 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip plot generation",
     )
+    sim.add_argument(
+        "--workers", "-w",
+        type=int, default=None,
+        help=(
+            "Generate events in N parallel processes (default: serial; "
+            "parallel results are deterministic given seed and workers "
+            "but differ from serial single-stream results)"
+        ),
+    )
+    sim.add_argument(
+        "--json",
+        type=str, default=None, metavar="PATH", dest="json_path",
+        help="Write the analysis result to PATH as JSON",
+    )
 
     # --- compare command ---
     comp = subparsers.add_parser(
@@ -146,7 +160,8 @@ def run_simulate(args):
         elapsed = time.time() - t0
         print(f"  {pct:5.1f}% ({current:,}/{total:,}) — {elapsed:.1f}s", end="\r")
 
-    events = simulator.generate_events(progress_callback=progress)
+    events = simulator.generate_events(progress_callback=progress,
+                                       workers=args.workers)
     t_gen = time.time() - t0
     print(f"\n  Event generation: {t_gen:.1f}s")
 
@@ -158,6 +173,11 @@ def run_simulate(args):
 
     print()
     print(analyzer.print_summary(result))
+
+    if args.json_path:
+        from .export import save_analysis_json
+        save_analysis_json(result, args.json_path)
+        print(f"\nAnalysis result written to {args.json_path}")
 
     if not args.no_plots:
         from . import visualization as vis
@@ -207,13 +227,13 @@ def run_compare(args):
             collision_type=CollisionType.EE,
             sqrt_s=91.2,
             n_events=args.events,
-            random_seed=args.seed + 1 if args.seed else None,
+            random_seed=args.seed + 1 if args.seed is not None else None,
         ),
         "heavy_ion": SimulationConfig(
             collision_type=CollisionType.HEAVY_ION,
             sqrt_s=200.0,
             n_events=max(args.events // 10, 100),  # Fewer events (each is larger)
-            random_seed=args.seed + 2 if args.seed else None,
+            random_seed=args.seed + 2 if args.seed is not None else None,
             heavy_ion=HeavyIonParams(global_polarization=0.01),
         ),
     }
@@ -294,6 +314,8 @@ def main():
         args.seed = 42
         args.output = None
         args.no_plots = False
+        args.workers = None
+        args.json_path = None
 
     if args.command == "simulate":
         run_simulate(args)

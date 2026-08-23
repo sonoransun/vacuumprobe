@@ -7,11 +7,13 @@ Convention: (E, px, py, pz) with metric (+,-,-,-).
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from dataclasses import dataclass
 
 
-@dataclass
+@dataclass(slots=True)
 class FourVector:
     """A Lorentz four-vector (E, px, py, pz)."""
     e: float
@@ -21,16 +23,16 @@ class FourVector:
 
     @classmethod
     def from_mass_and_momentum(cls, mass: float, px: float, py: float, pz: float) -> FourVector:
-        e = np.sqrt(mass**2 + px**2 + py**2 + pz**2)
+        e = math.sqrt(mass**2 + px**2 + py**2 + pz**2)
         return cls(e, px, py, pz)
 
     @classmethod
     def from_pt_rapidity_phi_mass(cls, pt: float, y: float, phi: float, mass: float) -> FourVector:
-        px = pt * np.cos(phi)
-        py = pt * np.sin(phi)
-        mt = np.sqrt(mass**2 + pt**2)
-        pz = mt * np.sinh(y)
-        e = mt * np.cosh(y)
+        px = pt * math.cos(phi)
+        py = pt * math.sin(phi)
+        mt = math.sqrt(mass**2 + pt**2)
+        pz = mt * math.sinh(y)
+        e = mt * math.cosh(y)
         return cls(e, px, py, pz)
 
     @property
@@ -39,38 +41,39 @@ class FourVector:
 
     @property
     def p_mag(self) -> float:
-        return np.sqrt(self.px**2 + self.py**2 + self.pz**2)
+        return math.sqrt(self.px**2 + self.py**2 + self.pz**2)
 
     @property
     def pt(self) -> float:
-        return np.sqrt(self.px**2 + self.py**2)
+        return math.sqrt(self.px**2 + self.py**2)
 
     @property
     def mass(self) -> float:
         m2 = self.e**2 - self.px**2 - self.py**2 - self.pz**2
-        return np.sqrt(max(m2, 0.0))
+        return math.sqrt(max(m2, 0.0))
 
     @property
     def rapidity(self) -> float:
         if self.e <= abs(self.pz):
-            return np.sign(self.pz) * 10.0  # cap at large value
-        return 0.5 * np.log((self.e + self.pz) / (self.e - self.pz))
+            # cap at large value
+            return 10.0 if self.pz > 0 else -10.0 if self.pz < 0 else 0.0
+        return 0.5 * math.log((self.e + self.pz) / (self.e - self.pz))
 
     @property
     def pseudorapidity(self) -> float:
         p = self.p_mag
         if p <= abs(self.pz):
-            return np.sign(self.pz) * 10.0
-        return 0.5 * np.log((p + self.pz) / (p - self.pz))
+            return 10.0 if self.pz > 0 else -10.0 if self.pz < 0 else 0.0
+        return 0.5 * math.log((p + self.pz) / (p - self.pz))
 
     @property
     def phi(self) -> float:
-        return np.arctan2(self.py, self.px)
+        return math.atan2(self.py, self.px)
 
     @property
     def mt(self) -> float:
         """Transverse mass."""
-        return np.sqrt(self.e**2 - self.pz**2)
+        return math.sqrt(self.e**2 - self.pz**2)
 
     def __add__(self, other: FourVector) -> FourVector:
         return FourVector(
@@ -109,10 +112,12 @@ class FourVector:
         Boosts FROM the frame moving with velocity beta INTO the lab frame.
         To go to the rest frame of a particle, pass -particle.beta_vector().
         """
+        # beta/p3 stay ndarrays: the formulas below must keep the exact
+        # float operation order of the array expressions.
         b2 = np.dot(beta, beta)
         if b2 < 1e-20:
             return FourVector(self.e, self.px, self.py, self.pz)
-        gamma = 1.0 / np.sqrt(1.0 - b2)
+        gamma = 1.0 / math.sqrt(1.0 - b2)
         p3 = self.p3
         bdotp = np.dot(beta, p3)
         e_new = gamma * (self.e + bdotp)
@@ -135,21 +140,21 @@ def two_body_decay(parent_mass: float, m1: float, m2: float,
             f"Parent mass {parent_mass:.4f} < sum of daughter masses {m1 + m2:.4f}"
         )
     # Daughter momentum magnitude in rest frame
-    p = np.sqrt(
+    p = math.sqrt(
         (parent_mass**2 - (m1 + m2)**2) * (parent_mass**2 - (m1 - m2)**2)
     ) / (2.0 * parent_mass)
 
     # Isotropic direction
     cos_theta = 2.0 * rng.random() - 1.0
-    sin_theta = np.sqrt(1.0 - cos_theta**2)
-    phi = 2.0 * np.pi * rng.random()
+    sin_theta = math.sqrt(1.0 - cos_theta**2)
+    phi = 2.0 * math.pi * rng.random()
 
-    px = p * sin_theta * np.cos(phi)
-    py = p * sin_theta * np.sin(phi)
+    px = p * sin_theta * math.cos(phi)
+    py = p * sin_theta * math.sin(phi)
     pz = p * cos_theta
 
-    e1 = np.sqrt(m1**2 + p**2)
-    e2 = np.sqrt(m2**2 + p**2)
+    e1 = math.sqrt(m1**2 + p**2)
+    e2 = math.sqrt(m2**2 + p**2)
 
     return (
         FourVector(e1, px, py, pz),
@@ -179,7 +184,11 @@ def two_body_decay_polarized(parent_mass: float, m1: float, m2: float,
     Returns:
         Tuple of four-vectors (daughter1, daughter2) in parent rest frame.
     """
-    p = np.sqrt(
+    if parent_mass < m1 + m2:
+        raise ValueError(
+            f"Parent mass {parent_mass:.4f} < sum of daughter masses {m1 + m2:.4f}"
+        )
+    p = math.sqrt(
         (parent_mass**2 - (m1 + m2)**2) * (parent_mass**2 - (m1 - m2)**2)
     ) / (2.0 * parent_mass)
 
@@ -193,28 +202,36 @@ def two_body_decay_polarized(parent_mass: float, m1: float, m2: float,
         if rng.random() * max_val < prob:
             break
 
-    sin_theta = np.sqrt(1.0 - cos_theta**2)
-    phi = 2.0 * np.pi * rng.random()
+    sin_theta = math.sqrt(1.0 - cos_theta**2)
+    phi = 2.0 * math.pi * rng.random()
 
     # Direction relative to spin axis
-    # Build orthonormal frame with spin_axis as z
-    z_hat = spin_axis / np.linalg.norm(spin_axis)
+    # Build orthonormal frame with spin_axis as z (inline component
+    # arithmetic, bit-identical to np.cross / np.linalg.norm)
+    a0, a1, a2 = spin_axis[0], spin_axis[1], spin_axis[2]
+    a_norm = math.sqrt(a0 * a0 + a1 * a1 + a2 * a2)
+    z0, z1, z2 = a0 / a_norm, a1 / a_norm, a2 / a_norm
     # Find a perpendicular vector
-    if abs(z_hat[0]) < 0.9:
-        perp = np.array([1.0, 0.0, 0.0])
+    if abs(z0) < 0.9:
+        b0, b1, b2 = 1.0, 0.0, 0.0
     else:
-        perp = np.array([0.0, 1.0, 0.0])
-    x_hat = np.cross(z_hat, perp)
-    x_hat /= np.linalg.norm(x_hat)
-    y_hat = np.cross(z_hat, x_hat)
+        b0, b1, b2 = 0.0, 1.0, 0.0
+    x0 = z1 * b2 - z2 * b1
+    x1 = z2 * b0 - z0 * b2
+    x2 = z0 * b1 - z1 * b0
+    x_norm = math.sqrt(x0 * x0 + x1 * x1 + x2 * x2)
+    x0, x1, x2 = x0 / x_norm, x1 / x_norm, x2 / x_norm
+    y0 = z1 * x2 - z2 * x1
+    y1 = z2 * x0 - z0 * x2
+    y2 = z0 * x1 - z1 * x0
 
-    direction = (sin_theta * np.cos(phi) * x_hat +
-                 sin_theta * np.sin(phi) * y_hat +
-                 cos_theta * z_hat)
-
-    px, py, pz = p * direction
-    e1 = np.sqrt(m1**2 + p**2)
-    e2 = np.sqrt(m2**2 + p**2)
+    sc = sin_theta * math.cos(phi)
+    ss = sin_theta * math.sin(phi)
+    px = p * (sc * x0 + ss * y0 + cos_theta * z0)
+    py = p * (sc * x1 + ss * y1 + cos_theta * z1)
+    pz = p * (sc * x2 + ss * y2 + cos_theta * z2)
+    e1 = math.sqrt(m1**2 + p**2)
+    e2 = math.sqrt(m2**2 + p**2)
 
     return (
         FourVector(e1, px, py, pz),
@@ -225,10 +242,10 @@ def two_body_decay_polarized(parent_mass: float, m1: float, m2: float,
 def delta_phi(phi1: float, phi2: float) -> float:
     """Azimuthal angle difference, folded into [-pi, pi]."""
     dphi = phi1 - phi2
-    while dphi > np.pi:
-        dphi -= 2 * np.pi
-    while dphi < -np.pi:
-        dphi += 2 * np.pi
+    while dphi > math.pi:
+        dphi -= 2 * math.pi
+    while dphi < -math.pi:
+        dphi += 2 * math.pi
     return dphi
 
 
@@ -236,4 +253,4 @@ def delta_r(y1: float, phi1: float, y2: float, phi2: float) -> float:
     """Angular separation in (rapidity, phi) space."""
     dy = y1 - y2
     dphi = delta_phi(phi1, phi2)
-    return np.sqrt(dy**2 + dphi**2)
+    return math.sqrt(dy**2 + dphi**2)

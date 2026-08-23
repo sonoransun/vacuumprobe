@@ -17,6 +17,8 @@ pair. A diquark + quark then forms a baryon.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from dataclasses import dataclass
 from typing import Optional
@@ -31,6 +33,22 @@ from .particles import (
 )
 from .schwinger import SchwingerProducer, ProducedPair
 from .spin import SpinState, SpinCorrelator
+
+
+# Fixed grid used by sample_z to bound the accept-reject envelope.
+_Z_GRID = np.linspace(0.01, 0.99, 200)
+
+_MESON_TABLE = {
+    (2, -1): PI_PLUS,     # u d-bar
+    (1, -2): PI_MINUS,    # d u-bar
+    (2, -2): PI_ZERO,     # u u-bar
+    (1, -1): PI_ZERO,     # d d-bar
+    (2, -3): K_PLUS,      # u s-bar
+    (3, -2): K_MINUS,     # s u-bar  (actually s u-bar -> K-)
+    (1, -3): K_ZERO_SHORT,  # d s-bar
+    (3, -1): K_ZERO_SHORT,  # s d-bar
+    (3, -3): K_ZERO_SHORT,  # s s-bar (eta/eta' proxy)
+}
 
 
 @dataclass
@@ -93,16 +111,20 @@ class StringFragmenter:
 
     def sample_z(self, m_perp: float) -> float:
         """Sample z from the Lund fragmentation function using accept-reject."""
-        z_test = np.linspace(0.01, 0.99, 200)
-        f_test = self.lund_fragmentation_function(z_test, m_perp)
+        f_test = self.lund_fragmentation_function(_Z_GRID, m_perp)
         f_max = f_test.max() * 1.1
 
         if f_max <= 0:
             return 0.5
 
+        a = self.lund.a
+        b = self.lund.b
         while True:
             z = 0.01 + 0.98 * self.rng.random()
-            f_val = self.lund_fragmentation_function(np.array([z]), m_perp)[0]
+            # Scalar Lund f(z); z is strictly inside (0, 1) so no guards.
+            # m_perp**2 (not m_perp * m_perp) keeps this bit-identical to
+            # the vectorized lund_fragmentation_function.
+            f_val = (1.0 / z) * (1.0 - z)**a * math.exp(-b * m_perp**2 / z)
             if self.rng.random() * f_max < f_val:
                 return z
 
@@ -166,7 +188,9 @@ class StringFragmenter:
 
             z = self.sample_z(m_perp)
             hadron_energy = z * remaining_energy
-            if hadron_energy < hadron.mass:
+            # Require E >= m_perp, not just E >= m: with E in [m, m_perp)
+            # the p_long clamp below would store an off-shell hadron.
+            if hadron_energy < m_perp:
                 break
 
             p_long_sq = hadron_energy**2 - m_perp**2
@@ -415,19 +439,7 @@ class StringFragmenter:
         q_pdg = pair.quark.pdg_id
         qbar_pdg = pair.antiquark.pdg_id
 
-        meson_table = {
-            (2, -1): PI_PLUS,     # u d-bar
-            (1, -2): PI_MINUS,    # d u-bar
-            (2, -2): PI_ZERO,     # u u-bar
-            (1, -1): PI_ZERO,     # d d-bar
-            (2, -3): K_PLUS,      # u s-bar
-            (3, -2): K_MINUS,     # s u-bar  (actually s u-bar -> K-)
-            (1, -3): K_ZERO_SHORT,  # d s-bar
-            (3, -1): K_ZERO_SHORT,  # s d-bar
-            (3, -3): K_ZERO_SHORT,  # s s-bar (eta/eta' proxy)
-        }
-
-        return meson_table.get((q_pdg, qbar_pdg))
+        return _MESON_TABLE.get((q_pdg, qbar_pdg))
 
 
 class EventGenerator:

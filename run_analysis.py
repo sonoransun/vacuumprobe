@@ -6,8 +6,14 @@ Generates events for all three collision types and produces
 comparison plots, demonstrating the relative impact of different
 collision mechanisms on virtual quark-antiquark pair liberation
 from the QCD vacuum.
+
+The four systems are independent seeded simulations, so they run in
+parallel processes (bit-exact per system: each keeps its own config
+and seed). Plotting happens sequentially in the parent afterwards.
 """
 
+import argparse
+import multiprocessing
 import time
 from pathlib import Path
 
@@ -18,31 +24,11 @@ from vacuumprobe.config import (
 from vacuumprobe.collisions import CollisionSimulator
 from vacuumprobe.analysis import SpinCorrelationAnalyzer
 from vacuumprobe.spin import expected_correlation_su6, expected_correlation_burkardt_jaffe
-from vacuumprobe import visualization as vis
 
 
-def main():
-    output_dir = Path("output")
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    seed = 42
-    n_events = 50000  # More events for better statistics
-
-    print("=" * 70)
-    print("  VACUUM PROBE: Virtual quark-antiquark pair liberation analysis")
-    print("  Based on STAR Collaboration, Nature 650, 65-71 (2026)")
-    print("=" * 70)
-
-    # Theoretical predictions
-    p_su6 = expected_correlation_su6()
-    p_bj = expected_correlation_burkardt_jaffe()
-    print(f"\n  Theoretical predictions for P_{{Lambda,Lambda-bar}}:")
-    print(f"    SU(6) quark model:   {p_su6:.4f}")
-    print(f"    Burkardt-Jaffe:      {p_bj:.4f}")
-    print(f"    STAR measurement:    0.181 ± 0.035 (stat) ± 0.022 (sys)")
-
-    # Define collision systems
-    systems = {
+def build_systems(n_events: int, seed: int) -> dict[str, SimulationConfig]:
+    """The four collision systems of the full analysis."""
+    return {
         "pp_200": SimulationConfig(
             collision_type=CollisionType.PP,
             sqrt_s=200.0,
@@ -73,34 +59,73 @@ def main():
         ),
     }
 
-    results = {}
+
+def run_system(item: tuple[str, SimulationConfig]):
+    """Generate and analyze one system. Top-level so it is picklable
+    under the spawn start method; only the (small) AnalysisResult is
+    sent back to the parent, not the events."""
+    name, config = item
+    t0 = time.time()
+    simulator = CollisionSimulator(config)
+    events = simulator.generate_events()
+    t_gen = time.time() - t0
+    analyzer = SpinCorrelationAnalyzer(config)
+    result = analyzer.analyze_events(events)
+    t_ana = time.time() - t0 - t_gen
+    return name, result, t_gen, t_ana
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser.add_argument(
+        "--events", "-n", type=int, default=50000,
+        help="Events per pp/ee system (heavy-ion runs 1/20th; default: 50000)",
+    )
+    args = parser.parse_args()
+
+    output_dir = Path("output")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    seed = 42
+    n_events = args.events
+
+    print("=" * 70)
+    print("  VACUUM PROBE: Virtual quark-antiquark pair liberation analysis")
+    print("  Based on STAR Collaboration, Nature 650, 65-71 (2026)")
+    print("=" * 70)
+
+    # Theoretical predictions
+    p_su6 = expected_correlation_su6()
+    p_bj = expected_correlation_burkardt_jaffe()
+    print(f"\n  Theoretical predictions for P_{{Lambda,Lambda-bar}}:")
+    print(f"    SU(6) quark model:   {p_su6:.4f}")
+    print(f"    Burkardt-Jaffe:      {p_bj:.4f}")
+    print(f"    STAR measurement:    0.181 ± 0.035 (stat) ± 0.022 (sys)")
+
+    systems = build_systems(n_events, seed)
+
+    print(f"\n  Running {len(systems)} systems in parallel processes:")
     for name, config in systems.items():
-        print(f"\n{'─' * 60}")
-        print(f"  System: {name} ({config.collision_type.value} at √s = {config.sqrt_s} GeV)")
-        print(f"  Events: {config.n_events:,}")
-        print(f"{'─' * 60}")
+        print(f"    {name}: {config.collision_type.value} at "
+              f"√s = {config.sqrt_s} GeV, {config.n_events:,} events")
 
-        t0 = time.time()
-        simulator = CollisionSimulator(config)
+    t0 = time.time()
+    results = {}
+    ctx = multiprocessing.get_context("spawn")
+    with ctx.Pool(processes=len(systems)) as pool:
+        for name, result, t_gen, t_ana in pool.imap(
+                run_system, systems.items()):
+            results[name] = result
+            print(f"\n{'─' * 60}")
+            print(f"  System: {name} — generation {t_gen:.1f}s, "
+                  f"analysis {t_ana:.1f}s")
+            print(f"{'─' * 60}")
+            print(SpinCorrelationAnalyzer(systems[name]).print_summary(result))
+    print(f"\n  All systems complete in {time.time() - t0:.1f}s (wall)")
 
-        def progress(current, total, _t0=t0):
-            elapsed = time.time() - _t0
-            print(f"    Generating: {100*current/total:5.1f}% ({elapsed:.1f}s)", end="\r")
+    # Generate all plots (sequentially, in the parent)
+    from vacuumprobe import visualization as vis
 
-        events = simulator.generate_events(progress_callback=progress)
-        t_gen = time.time() - t0
-        print(f"\n    Generation complete: {t_gen:.1f}s")
-
-        analyzer = SpinCorrelationAnalyzer(config)
-        result = analyzer.analyze_events(events)
-        results[name] = result
-        t_total = time.time() - t0
-        print(f"    Analysis complete:   {t_total - t_gen:.1f}s")
-
-        print()
-        print(analyzer.print_summary(result))
-
-    # Generate all plots
     print(f"\n{'=' * 70}")
     print("  Generating plots...")
     print(f"{'=' * 70}")
