@@ -45,6 +45,41 @@ Not all reconstructed Lambdas are produced directly: some come from the electrom
 
 The spin correlation between Lambda-Lambda-bar pairs is strongest when the pair emerges close together in phase space (small angular separation Delta_R). At larger separations, the correlation vanishes, consistent with quantum decoherence during hadronization. The STAR collaboration observed this effect by measuring the correlation as a function of Delta_R = sqrt(Delta_y^2 + Delta_phi^2). The simulation applies Gaussian decoherence at generation time: each pair's spins are scaled so the pair correlation carries a factor exp(-Delta_R^2 / 2 sigma^2) evaluated at the pair's actual separation. The measured P(Delta_R) falloff is therefore the product of this intrinsic decoherence and the combinatorial dilution from cross-pair backgrounds.
 
+### The gluon junction and baryon-number transport
+
+Baryon number may not be carried by the three valence quarks at all. In the
+baryon-junction picture (Rossi & Veneziano; Kharzeev), it rides on the Y-shaped
+gluon junction that ties the quarks together — and STAR's comparison of net-baryon
+and net-charge stopping in nuclear collisions supports this: roughly twice as much
+baryon number as electric charge is transported to midrapidity, with the net-baryon
+rapidity distribution falling as exp(-alpha_B * dy) from the beam, alpha_B ~ 0.64
+("Tracking the baryon number with nuclear collisions", Science 393, 727 (2026)).
+The simulation implements this as an optional per-event afterburner
+(`junction.BaryonTransport`, configured by `JunctionParams`, OFF by default so all
+seeded results are unchanged): each beam baryon deposits its baryon number at a
+rapidity drawn from the mechanism's exponential (one pair per pp collision, one per
+simulated binary collision in heavy ion; e+e- has no incoming baryon number),
+hadronizing democratically from sea quarks in `mode="junction"` (p/n equally plus a
+Schwinger-derived Lambda share, mean stopped charge ~ 0.44 -> B/Q ~ 2.3) or keeping
+its valence identity in the schematic `mode="quark"` contrast. Enable it on the
+command line with `--junction junction` (or `--junction quark`).
+
+Two further signatures separate the mechanisms. **The discriminator across beams**:
+in quark transport the charge rides with the baryon number, so the stopped-baryon
+B/Q equals A/Z of the beam — `BaryonTransport` receives Z/A from
+`HeavyIonParams.charge_number_Z` and in `mode="quark"` stops a proton with that
+probability, a neutron otherwise (pp beams keep the always-proton B/Q = 1 path).
+In junction transport the junction dresses with an isospin-symmetric sea, so
+B/Q ~ 2.3 *independent* of the beam's Z/A — exactly the Z-dependence STAR's
+Ru-96/Zr-96 isobar comparison exploited. **The energy scan**: the midrapidity
+net-baryon density falls as exp(-alpha_B * y_beam) with beam rapidity, so the
+shallow junction slope (0.64, against the steeper valence expectation) is why
+stopped baryons persist all the way up to collider energies. One back-reaction on
+the main measurement: a junction-stopped Lambda enters the analysis as an unpaired,
+unpolarized candidate, so enabling transport slightly dilutes the short-range signal
+fraction f_sig (measured in panel d of the study; P_short moves only within errors).
+The 4-panel `junction` study measures all of this, the way the experiment framed it.
+
 ### The STAR measurement
 
 The STAR experiment at RHIC measured spin correlations in Lambda-Lambda-bar pairs from proton-proton collisions at sqrt(s) = 200 GeV. The key observable is the angular distribution of Lambda decay products:
@@ -100,6 +135,10 @@ pip install -e .
 
 # Simulate p+p collisions at 200 GeV
 python -m vacuumprobe simulate --collision pp --energy 200 --events 50000
+
+# Same, with the gluon-junction baryon-transport afterburner enabled
+# (--junction quark gives the valence-quark contrast; default off)
+python -m vacuumprobe simulate --collision pp --energy 200 --events 50000 --junction junction
 
 # Parallel event generation (deterministic per (seed, workers), but a
 # different random stream than the serial run) and JSON export
@@ -177,6 +216,9 @@ included).
 | `fragmentation.pair_mass_excess_scale` | 0.15 GeV | Pair invariant mass above threshold (relative momentum) |
 | `fragmentation.pair_rapidity_width` | 0.5 | Pair-system rapidity width at 200 GeV (grows ~ln sqrt_s) |
 | `spin.decay_mode` | "physical" | Real polarized Lambda decays vs analytic truth-P sampling |
+| `junction.mode` | "off" | Baryon-number transport: "junction" (slope 0.64, sea hadronization) or "quark" (schematic contrast); off = bit-identical to no transport |
+| `junction.junction_slope` | 0.64 | STAR's fitted net-baryon rapidity-loss slope alpha_B |
+| `heavy_ion.charge_number_Z` | 79 (Au) | Beam proton number; Z/A sets the quark-mode stopped p:n mix (B/Q = A/Z, the isobar discriminator) — junction mode is Z-independent |
 | `spin.feeddown_fraction` | 0.25 | Fraction of Lambdas from Sigma0 decay |
 | `spin.sigma0_depolarization` | 1/9 | Net s->Sigma0->Lambda spin transfer per feed-down Lambda ((-1/3) x (-1/3)) |
 | `spin.decoherence_scale` | 0.80 | Gaussian width (in Delta_R) for pair spin decoherence |
@@ -198,11 +240,13 @@ included).
 | `energy_scan` | 2 | pp yields, purity and signal from 62.4 to 900 GeV (energy enters via string count and rapidity width). |
 | `flavor_hierarchy` | 2 | The Schwinger flavor hierarchy with bare vs constituent masses: bare masses give s/u = 0.87 (no suppression!) — the textbook story requires constituent masses, where s/u = 0.30 emerges and charm lands at 1e-17. |
 | `vorticity` | 2 | The other spin signal in heavy ions: global Lambda polarization from fluid vorticity vs centrality, measured from decay daughters the way STAR measures it. Lambda and Lambda-bar align the same way (unlike any magnetic effect), the polarization grows toward peripheral collisions, and the yield-weighted mean closes on the configured 1%. |
+| `junction` | 2 | Where does the baryon number go? Four panels: (a) rapidity-loss spectra with fitted slopes (junction 0.64 vs schematic quark 1.4); (b) the stopping excitation function — fraction of transported baryons landing at \|y\| < 1 vs beam rapidity, MC points on the closed-form truncated-exponential curve whose log-slope *is* alpha_B (why the shallow junction slope still delivers baryons at collider energies); (c) the isobar discriminator — stopped B/Q vs beam A/Z for p+p, Ru-96, Zr-96, Au-197: quark transport tracks A/Z, the junction sits flat at 2/(1-f_s) ~ 2.3, the Z-dependence STAR's Ru/Zr comparison exploited; (d) the back-reaction on the spin measurement — junction-stopped unpaired Lambdas pad the combinatorial background for a small f_sig dip, P_short stable within errors (Science 393, 727 (2026)). |
 
 ## References
 
 - STAR Collaboration, "Measuring spin correlation between quarks during QCD confinement", Nature 650, 65-71 (2026). https://www.nature.com/articles/s41586-025-09920-0
 - B. Andersson et al., "The Lund model", Cambridge University Press (1998)
 - J. Schwinger, "On gauge invariance and vacuum polarization", Phys. Rev. 82, 664 (1951)
+- STAR Collaboration, "Tracking the baryon number with nuclear collisions", Science 393, 727 (2026). DOI 10.1126/science.ads5962 — the junction study's subject
 - STAR Collaboration, "Global Lambda hyperon polarization in nuclear collisions", Nature 548, 62 (2017) — the vorticity study's subject
 - J. F. Clauser, M. A. Horne, A. Shimony, R. A. Holt, "Proposed experiment to test local hidden-variable theories", Phys. Rev. Lett. 23, 880 (1969) — the CHSH inequality used by the bell study

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .config import SimulationConfig, CollisionType
+from .junction import BaryonTransport
 from .kinematics import two_body_decay_polarized
 from .particles import (
     ALPHA_LAMBDA, ALPHA_LAMBDA_BAR, LAMBDA, LAMBDA_BAR,
@@ -88,6 +89,17 @@ class CollisionSimulator:
             config.lund, config.schwinger, config.fragmentation,
             config.spin, self.rng,
         )
+        # Constructed unconditionally (no RNG consumed at build time);
+        # draws happen only when config.junction.mode != "off".
+        # Beam Z/A feeds the quark-mode isobar discriminator (stopped
+        # B/Q = A/Z); pp beams are pure protons, z_over_a = 1.0.
+        if config.collision_type == CollisionType.HEAVY_ION:
+            z_over_a = (config.heavy_ion.charge_number_Z
+                        / config.heavy_ion.nucleon_number_A)
+        else:
+            z_over_a = 1.0
+        self.baryon_transport = BaryonTransport(
+            config.junction, config.schwinger, self.rng, z_over_a=z_over_a)
 
     def generate_event(self, event_id: int) -> CollisionEvent:
         """Generate a single collision event based on configuration."""
@@ -128,6 +140,16 @@ class CollisionSimulator:
             )
         else:
             raise ValueError(f"Unknown collision type: {ctype}")
+
+        # Baryon-number transport (gluon junction / quark stopping). Off by
+        # default: consumes no RNG and leaves every seeded result untouched.
+        # e+e- has no incoming baryon number. Runs BEFORE the decay pass so
+        # a junction-stopped Lambda decays like any other.
+        if (self.config.junction.mode != "off" and
+                ctype != CollisionType.EE):
+            n_pairs = n_coll if ctype == CollisionType.HEAVY_ION else 1
+            particles.extend(self.baryon_transport.stopped_baryons(
+                self.config.sqrt_s, max(1, n_pairs or 1)))
 
         if self.config.spin.decay_mode == "physical":
             for p in particles:

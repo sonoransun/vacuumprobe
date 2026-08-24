@@ -76,6 +76,18 @@ def make_parser() -> argparse.ArgumentParser:
         type=str, default=None, metavar="PATH", dest="json_path",
         help="Write the analysis result to PATH as JSON",
     )
+    sim.add_argument(
+        "--junction",
+        choices=["off", "junction", "quark"],
+        default="off",
+        help=(
+            "Baryon-number transport to midrapidity (default: off, "
+            "bit-identical to no transport): 'junction' stops the "
+            "gluon junction with STAR's slope 0.64 and sea-democratic "
+            "hadronization; 'quark' is the schematic valence-quark "
+            "contrast (stopped B/Q = A/Z of the beam)"
+        ),
+    )
 
     # --- compare command ---
     comp = subparsers.add_parser(
@@ -138,7 +150,7 @@ def make_parser() -> argparse.ArgumentParser:
 
 
 def run_simulate(args):
-    from .config import SimulationConfig, CollisionType
+    from .config import SimulationConfig, CollisionType, JunctionParams
     from .collisions import CollisionSimulator
     from .analysis import SpinCorrelationAnalyzer
 
@@ -148,6 +160,7 @@ def run_simulate(args):
         sqrt_s=args.energy,
         n_events=args.events,
         random_seed=args.seed,
+        junction=JunctionParams(mode=args.junction),
     )
 
     print(f"Generating {config.n_events:,} {ctype.value} events at √s = {config.sqrt_s} GeV...")
@@ -316,6 +329,7 @@ def main():
         args.no_plots = False
         args.workers = None
         args.json_path = None
+        args.junction = "off"
 
     if args.command == "simulate":
         run_simulate(args)

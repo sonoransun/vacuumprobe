@@ -63,6 +63,9 @@ class GeneratedParticle:
     # when decay_mode == "physical". For Lambda: (proton, pi-);
     # for Lambda-bar: (antiproton, pi+). Baryon first.
     daughters: Optional[tuple[FourVector, FourVector]] = None
+    # True for baryons carrying the transported beam baryon number
+    # (junction.BaryonTransport), not produced by string breaking.
+    is_beam_remnant: bool = False
 
 
 class StringFragmenter:

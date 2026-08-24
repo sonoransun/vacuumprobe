@@ -57,6 +57,10 @@ STUDIES: dict[str, StudySpec] = {
     "vorticity": StudySpec(
         "vorticity", 2,
         "Global Lambda polarization from vorticity in Au+Au vs centrality"),
+    "junction": StudySpec(
+        "junction_study", 2,
+        "Baryon-number transport: gluon junction vs valence quarks "
+        "(net-B/net-Q ~ 2, the STAR Science 2026 signal)"),
 }
 
 

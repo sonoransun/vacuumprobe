@@ -126,9 +126,56 @@ class AnalysisCuts:
 
 
 @dataclass
+class JunctionParams:
+    """Baryon-number transport to midrapidity (gluon-junction stopping).
+
+    Models the STAR result that baryon number is transported by the
+    Y-shaped gluon junction rather than the valence quarks (STAR, "Tracking
+    the baryon number with nuclear collisions", Science 393, 727 (2026)).
+    OFF by default: no RNG is consumed and every existing result is
+    bit-identical. When enabled, each incoming beam baryon deposits its
+    baryon number at a rapidity drawn from exp(-slope * dy), dy = distance
+    from beam rapidity:
+
+    - mode="junction": the junction stops with the measured slope ~0.64 and
+      hadronizes democratically from sea quarks (p/n equally, plus a derived
+      strange share -> mean stopped charge ~ 0.44), so the stopped baryon
+      number is ~2x what the stopped charge implies — the Science observable.
+    - mode="quark": schematic valence-quark transport for contrast — the
+      stopped baryon keeps its proton identity (charge +1, B/Q = 1) and
+      falls more steeply toward midrapidity.
+    """
+    mode: str = "off"  # "off" | "junction" | "quark"
+    # Exponential rapidity-loss slope alpha_B in dN/d(dy) ~ exp(-alpha_B dy).
+    # 0.64 is STAR's fitted net-baryon slope; the quark-transport value is
+    # schematic (steeper: valence quarks are harder to stop).
+    junction_slope: float = 0.64
+    quark_slope: float = 1.4
+    # Transverse momentum of the stopped baryon (GeV, Gaussian per component)
+    pt_sigma: float = 0.5
+    # P(stopped junction baryon is a Lambda). None derives w_s/(2+w_s) from
+    # the Schwinger constituent-mass weights (~0.13); a float overrides.
+    strange_fraction: Optional[float] = None
+
+    def __post_init__(self):
+        if self.mode not in ("off", "junction", "quark"):
+            raise ValueError(
+                f"junction mode must be 'off', 'junction' or 'quark', "
+                f"got {self.mode!r}"
+            )
+
+
+@dataclass
 class HeavyIonParams:
     """Parameters specific to heavy-ion collisions."""
     nucleon_number_A: int = 197  # Gold
+    # Proton number of the beam. The junction study's isobar discriminator:
+    # valence-quark transport predicts stopped B/Q = A/Z of the beam (the
+    # charge rides with the baryon number), so BaryonTransport receives
+    # z_over_a = Z/A and stops protons with that probability in
+    # mode="quark"; junction transport is Z-independent (isospin-symmetric
+    # sea), which is what STAR's Ru-96/Zr-96 comparison exploited.
+    charge_number_Z: int = 79  # Gold
     nucleon_number_B: int = 197
     impact_parameter_max: float = 14.0  # fm
     # Global polarization from vorticity, as a fraction (0.01 = 1%),
@@ -152,6 +199,7 @@ class SimulationConfig:
     spin: SpinParams = field(default_factory=SpinParams)
     cuts: AnalysisCuts = field(default_factory=AnalysisCuts)
     heavy_ion: HeavyIonParams = field(default_factory=HeavyIonParams)
+    junction: JunctionParams = field(default_factory=JunctionParams)
 
 
 # --- Preset configurations ---

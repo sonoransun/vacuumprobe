@@ -377,6 +377,7 @@ footer .mono { font-size: 0.7rem; letter-spacing: 0.2em; }
     <a href="#decoherence">Decoherence</a>
     <a href="#entanglement">Entanglement</a>
     <a href="#systems">Systems</a>
+    <a href="#junction">Junction</a>
     <a href="#simulator">Simulator</a>
   </div>
   <button class="theme-btn" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">
@@ -816,10 +817,107 @@ footer .mono { font-size: 0.7rem; letter-spacing: 0.2em; }
   </div>
 </section>
 
+<!-- ================= §9 JUNCTION ================= -->
+<section class="section" id="junction">
+  <div class="prose">
+    <div class="eyebrow">§ 9 · The carrier</div>
+    <h2>The gluon junction: who carries the baryon number?</h2>
+    <p class="lede">Every proton carries exactly one unit of baryon number — the conserved
+    charge that keeps matter stable. The textbook answer parcels it out as ⅓ per valence
+    quark. STAR's final act at RHIC suggests the textbook is wrong.</p>
+    <p>In the string picture of QCD, a baryon is not three quarks on a string — it is three
+    strings meeting at a <strong>Y-shaped gluon junction</strong> (Rossi &amp; Veneziano 1977;
+    Kharzeev 1996). If the junction is a real dynamical object, it — not the quarks — is the
+    natural carrier of baryon number: a topological knot in the gluon field.</p>
+    <p>Collisions can tell the two picture apart. When nuclei collide at high energy, some
+    baryon number is <em>stopped</em> — transported from beam rapidity toward midrapidity.
+    Quarks, sharing the proton's momentum, are hard to stop; the soft gluonic junction is
+    easier. And crucially, the two pictures separate <strong>charge</strong> from
+    <strong>baryon number</strong>:</p>
+    <ul>
+      <li>If <em>quarks</em> carry B, the stopped baryon keeps its valence identity — the
+      electric charge arrives with it, net-B ≈ net-Q.</li>
+      <li>If the <em>junction</em> carries B, the valence quarks (and their charge) fly on
+      forward; the stopped junction dresses itself with fresh sea quarks — p and n
+      democratically, plus a strange share. Baryon number arrives at midrapidity
+      <em>without</em> its full charge: net-B ≈ 2 × net-Q.</li>
+    </ul>
+    <p>STAR measured both: roughly <strong>twice</strong> as much baryon number as electric
+    charge stopped at midrapidity, and a net-baryon rapidity distribution falling as
+    exp(−<i class="mv">α</i><sub>B</sub> δ<i class="mv">y</i>) from the beam with
+    <i class="mv">α</i><sub>B</sub> ≈ 0.64 — the junction's signature ("Tracking the baryon
+    number with nuclear collisions", Science 393, 727, 2026). The simulation's
+    <code>junction</code> study reproduces the construction with a transport afterburner:</p>
+    <p>The cleanest way to see why the comparison works is to change the beam. A stopped
+    <em>valence</em> baryon keeps the beam's proton-to-nucleon ratio, so quark transport
+    predicts net-B/net-Q equal to the beam's <i class="mv">A</i>/<i class="mv">Z</i> — 1 for
+    protons, 2.4 for zirconium, 2.5 for gold. A stopped <em>junction</em> hadronizes from the
+    isospin-symmetric sea and predicts the same ≈ 2.3 for every beam. Ratio measurements
+    across beams — exactly what heavy-ion isobar programs (⁹⁶Ru vs ⁹⁶Zr) are built for —
+    separate the two pictures cleanly; the lower chart in the panel below shows the
+    simulation's version of that discriminator.</p>
+  </div>
+
+  <div class="panel" id="ex-junction-anim">
+    <div class="panel-head"><span class="tag">Animation</span><span class="title">Watching the junction get stopped</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <button class="btn" id="jn-run">⟲ &nbsp;collide protons</button>
+      </div>
+      <div class="chart-wrap"><canvas id="junction-canvas" style="width:100%;height:250px;display:block"></canvas></div>
+      <p class="note">Schematic: each proton is three valence quarks tied to a Y-shaped gluon
+      junction. In the collision the quarks — carrying the momentum and the charge — punch
+      through and fragment forward, while the soft junction is left behind at midrapidity,
+      where it dresses itself with sea quarks from the vacuum and re-emerges as a baryon:
+      p, n, or (13% of the time in this model) a Λ. The baryon number arrived; most of the
+      charge did not.</p>
+    </div>
+  </div>
+
+  <div class="panel" id="ex-junction">
+    <div class="panel-head"><span class="tag">Explorable</span><span class="title">Baryon-number transport</span></div>
+    <div class="panel-body">
+      <div class="controls">
+        <div class="ctl" style="flex:1;max-width:260px">
+          <label>collision energy √s <output id="jn-e-out">200 GeV</output></label>
+          <input type="range" id="jn-e" min="1.79" max="2.96" step="0.01" value="2.3">
+        </div>
+      </div>
+      <div class="legend" id="jn-legend"></div>
+      <div class="chart-wrap" id="jn-chart"></div>
+      <div class="readouts">
+        <div class="readout"><div class="k">B reaching |y| &lt; 1 · junction</div><div class="v" id="jn-fj">—</div></div>
+        <div class="readout"><div class="k">· valence quarks</div><div class="v" id="jn-fq">—</div></div>
+        <div class="readout"><div class="k">stopping advantage</div><div class="v" id="jn-adv">—</div></div>
+        <div class="readout"><div class="k">net-B / net-Q</div><div class="v">≈ 2.3 <span class="u">vs 1.0</span></div></div>
+      </div>
+      <div class="legend" id="jni-legend" style="margin-top:1.4rem"></div>
+      <div class="chart-wrap" id="jni-chart"></div>
+      <p class="note">Rapidity-loss distributions exp(−αδy) for the two mechanisms (junction:
+      STAR's fitted α<sub>B</sub> = 0.64; valence quarks: schematic 1.4). The shaded window is
+      the midrapidity acceptance |y| &lt; 1. Raising √s pushes the beams further away in
+      rapidity — yet the junction keeps delivering baryon number to the detector. The B/Q
+      readout is the model's sea-democratic hadronization: ⟨Q⟩ = (1−f<sub>s</sub>)/2 ≈ 0.44
+      per stopped junction baryon, vs a full unit for a stopped valence proton — STAR sees
+      "roughly twice". The lower chart is the beam scan: quark transport rides the
+      B/Q = A/Z identity line, the junction stays flat — change the beam and the two
+      pictures walk apart.</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p style="margin-top:2.2rem">The resonance with everything above is hard to miss: the
+    Λ spin correlations of §5 show the vacuum's gluon field handing <em>quantum spin
+    information</em> to newborn matter; the junction result suggests the gluon field also
+    carries <em>baryon number itself</em>. In both cases a property we habitually assign to
+    quarks turns out to live in the glue.</p>
+  </div>
+</section>
+
 <!-- ================= §9 SIMULATOR ================= -->
 <section class="section" id="simulator">
   <div class="prose">
-    <div class="eyebrow">§ 9 · The instrument</div>
+    <div class="eyebrow">§ 10 · The instrument</div>
     <h2>Run the simulation yourself</h2>
     <p class="lede">Everything above is generated by <code>vacuumprobe</code> — a pure-Python
     (numpy/scipy/matplotlib) Monte Carlo, small enough to read in an afternoon and honest enough
@@ -884,6 +982,7 @@ footer .mono { font-size: 0.7rem; letter-spacing: 0.2em; }
         <tr><td><code>energy_scan</code></td><td class="num">2</td><td>Yields, purity and signal from 62.4 to 900 GeV</td></tr>
         <tr><td><code>flavor_hierarchy</code></td><td class="num">2</td><td>Bare vs constituent masses in the Schwinger gate (§2, quantified)</td></tr>
         <tr><td><code>vorticity</code></td><td class="num">2</td><td>Global polarization vs centrality in Au+Au — the other spin signal</td></tr>
+        <tr><td><code>junction</code></td><td class="num">2</td><td>Baryon-number transport: gluon junction vs valence quarks — the net-B/net-Q ≈ 2 signal (§9)</td></tr>
       </tbody>
     </table></div>
 
@@ -908,6 +1007,11 @@ footer .mono { font-size: 0.7rem; letter-spacing: 0.2em; }
       <li>B. Andersson, G. Gustafson, G. Ingelman, T. Sjöstrand, <em>Parton fragmentation and
       string dynamics</em>, Phys. Rep. 97, 31 (1983); B. Andersson, <em>The Lund Model</em>,
       Cambridge University Press (1998).</li>
+      <li>STAR Collaboration, <em>Tracking the baryon number with nuclear collisions</em>,
+      Science 393, 727 (2026). DOI 10.1126/science.ads5962.</li>
+      <li>G. C. Rossi, G. Veneziano, <em>A possible description of baryon dynamics in dual and
+      gauge theories</em>, Nucl. Phys. B 123, 507 (1977); D. Kharzeev, <em>Can gluons trace
+      baryon number?</em>, Phys. Lett. B 378, 238 (1996).</li>
       <li>STAR Collaboration, <em>Global Λ hyperon polarization in nuclear collisions</em>,
       Nature 548, 62 (2017).</li>
       <li>J. F. Clauser, M. A. Horne, A. Shimony, R. A. Holt, <em>Proposed experiment to test
@@ -1532,6 +1636,200 @@ function drawBell() {
 $("bell-s").addEventListener("input", drawBell);
 
 /* ============================================================
+   §9 Gluon-junction baryon transport
+   ============================================================ */
+const JN = { aJ: 0.64, aQ: 1.4, mp: 0.93827, fs: 0.13 };
+function drawJunction() {
+  const sqrts = Math.round(10 ** (+$("jn-e").value));
+  $("jn-e-out").textContent = sqrts + " GeV";
+  const yb = Math.acosh(Math.max(1, sqrts / (2 * JN.mp)));
+  // normalized pdf a*exp(-a*dy)/(1-exp(-2a*yb)); fraction inside |y|<1:
+  const frac = (a) => (Math.exp(-a * Math.max(0, yb - 1)) - Math.exp(-a * (yb + 1))) / (1 - Math.exp(-2 * a * yb));
+  const fJ = frac(JN.aJ), fQ = frac(JN.aQ);
+  $("jn-fj").textContent = (100 * fJ).toFixed(1) + " %";
+  $("jn-fq").textContent = (100 * fQ).toFixed(2) + " %";
+  $("jn-adv").textContent = "×" + (fJ / fQ).toFixed(0);
+  const ymin = 1e-4;
+  const c = chart($("jn-chart"), {
+    h: 310, x: [0, yb], y: [ymin, 2], ylog: true,
+    xlab: "rapidity loss δy = y_beam − y", ylab: "dN/dδy (normalized)",
+    aria: "Baryon rapidity-loss distributions for junction and quark transport",
+    xticks: Array.from({ length: Math.floor(yb) + 1 }, (_, i) => i),
+    yticks: [1, 1e-1, 1e-2, 1e-3, 1e-4].map(v => ({ v, label: v === 1 ? "1" : "10" + String(Math.round(Math.log10(v))).split("").map(ch => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(ch)]).join("") })),
+  });
+  if (yb > 1) c.vband(yb - 1, Math.min(yb + 1, yb), "--s5", 0.10);
+  const mkpts = (a) => {
+    const pts = [];
+    for (let i = 0; i <= 140; i++) {
+      const dy = i * yb / 140;
+      pts.push([dy, Math.max(ymin, a * Math.exp(-a * dy) / (1 - Math.exp(-2 * a * yb)))]);
+    }
+    return pts;
+  };
+  const pj = mkpts(JN.aJ), pq = mkpts(JN.aQ);
+  c.line(pj, "--s1", { w: 2.5 });
+  c.line(pq, "--s2", { w: 2.5, dash: "6 4" });
+  c.label(yb * 0.55, Math.max(ymin * 3, pj[77][1] * 2.2), "gluon junction  α=0.64", "--s1");
+  c.label(yb * 0.40, Math.max(ymin * 2, pq[56][1] * 0.22), "valence quarks  α=1.4", "--s2");
+  if (yb > 1.6) c.label(yb - 1, 1.25, "|y| < 1", "--s5");
+  for (let i = 6; i < 140; i += 16) {
+    c.hover(pj[i][0], pj[i][1], `<span class="t">junction</span> δy ${fmt(pj[i][0], 1)} · ${pj[i][1].toExponential(1)}`);
+    c.hover(pq[i][0], pq[i][1], `<span class="t">quarks</span> δy ${fmt(pq[i][0], 1)} · ${pq[i][1].toExponential(1)}`);
+  }
+  legend("jn-legend", [
+    { c: "--s1", t: "gluon junction (STAR slope 0.64)" },
+    { c: "--s2", t: "valence quarks (schematic 1.4)" },
+    { c: "--s5", t: "midrapidity acceptance" },
+  ]);
+}
+$("jn-e").addEventListener("input", drawJunction);
+
+/* --- §9b isobar discriminator: B/Q vs beam A/Z --- */
+const BEAMS = [
+  { n: "p", full: "proton", A: 1, Z: 1 },
+  { n: "Ru", full: "⁹⁶Ru", A: 96, Z: 44 },
+  { n: "Zr", full: "⁹⁶Zr", A: 96, Z: 40 },
+  { n: "Au", full: "¹⁹⁷Au", A: 197, Z: 79 },
+];
+function drawJunctionIso() {
+  const flat = 2 / (1 - JN.fs);  // junction: sea-democratic, beam-blind
+  const c = chart($("jni-chart"), {
+    h: 260, x: [0.8, 2.75], y: [0.6, 2.9],
+    xlab: "beam A/Z", ylab: "net-B / net-Q (stopped)",
+    aria: "Stopped baryon-to-charge ratio versus beam A over Z for both mechanisms",
+    xticks: BEAMS.map(b => ({ v: b.A / b.Z, label: b.n })),
+    yticks: [1, 1.5, 2, 2.5],
+  });
+  // quark transport: identity line + beam points
+  c.line([[0.8, 0.8], [2.75, 2.75]], "--s2", { dash: "6 4", w: 1.8 });
+  c.label(2.02, 2.24, "quark transport: B/Q = A/Z", "--s2", "end");
+  // junction: flat band + points
+  const y0 = flat * 0.97, y1 = flat * 1.03;
+  c.svg.appendChild(el("rect", {
+    x: c.X(0.8), y: c.Y(y1), width: c.X(2.75) - c.X(0.8),
+    height: c.Y(y0) - c.Y(y1), opacity: 0.12,
+  }, { fill: "var(--s1)" }));
+  c.line([[0.8, flat], [2.75, flat]], "--s1", { w: 2 });
+  c.label(0.86, flat + 0.13, "junction: beam-independent ≈ " + fmt(flat, 2), "--s1");
+  for (const b of BEAMS) {
+    const x = b.A / b.Z;
+    c.dot(x, x, "--s2", 5);
+    c.hover(x, x, `<span class="t">${b.full} · quark</span> B/Q ${fmt(x, 2)}`);
+    c.dot(x, flat, "--s1", 5);
+    c.hover(x, flat, `<span class="t">${b.full} · junction</span> B/Q ${fmt(flat, 2)}`);
+  }
+  legend("jni-legend", [
+    { c: "--s1", t: "gluon junction", pt: true },
+    { c: "--s2", t: "valence quarks", pt: true },
+  ]);
+}
+
+/* --- §9c junction-stopping animation --- */
+(function () {
+  const cv = $("junction-canvas");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  let W = 0, H = 0, lastF = 1, seaSeed = [];
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = 250; cv.height = H * dpr; cv.width = W * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(lastF);
+  }
+  window.addEventListener("resize", resize);
+  const ease = (t) => t < 0.5 ? 2 * t * t : 1 - (1 - t) * (2 - 2 * t);
+  function junctionGlyph(x, y, r, color, alpha) {
+    ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 2;
+    for (const a of [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6]) {
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function draw(f) {
+    lastF = f;
+    ctx.clearRect(0, 0, W, H);
+    const accent = cssVar("--accent"), ink3 = cssVar("--ink-3"),
+      s2 = cssVar("--s2"), s1 = cssVar("--s1");
+    const cy = H / 2, cx = W / 2;
+    // Phase A (0-0.3): two protons (Y glyphs + quark dots) approach
+    const appr = Math.min(1, f / 0.3);
+    const xL = 60 + ease(appr) * (cx - 90), xR = W - 60 - ease(appr) * (cx - 90);
+    if (f < 0.34) {
+      for (const [x, dir] of [[xL, 1], [xR, -1]]) {
+        junctionGlyph(x, cy, 16, accent, 0.9);
+        ctx.fillStyle = ink3;
+        for (const a of [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6]) {
+          ctx.beginPath();
+          ctx.arc(x + 16 * Math.cos(a), cy + 16 * Math.sin(a), 3.5, 0, 7);
+          ctx.fill();
+        }
+        ctx.strokeStyle = ink3; ctx.globalAlpha = 0.5; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x - dir * 34, cy);
+        ctx.lineTo(x - dir * 20, cy); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    }
+    // collision flash at 0.3
+    if (f >= 0.28 && f < 0.40) {
+      const t = (f - 0.28) / 0.12;
+      ctx.strokeStyle = accent; ctx.globalAlpha = 1 - t;
+      ctx.beginPath(); ctx.arc(cx, cy, 6 + t * 90, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // Phase B (0.3-1): valence quarks spray forward, junction stalls at mid
+    if (f >= 0.3) {
+      const t = ease(Math.min(1, (f - 0.3) / 0.6));
+      ctx.fillStyle = ink3;
+      for (let i = 0; i < 6; i++) {
+        const dir = i < 3 ? 1 : -1, k = i % 3;
+        const vx = dir * (0.55 + 0.2 * k), vy = (k - 1) * 0.16;
+        const px = cx + vx * t * (W / 2 - 30), py = cy + vy * t * 120;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.arc(px, py, 3.5, 0, 7); ctx.fill();
+        ctx.globalAlpha = 0.3; ctx.strokeStyle = ink3; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(cx + vx * t * 0.5 * (W / 2 - 30), cy + vy * t * 60);
+        ctx.lineTo(px, py); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      // the stalled junction drifts slightly then dresses with sea quarks
+      const jx = cx - 30 * t, jy = cy + 22 * t;
+      junctionGlyph(jx, jy, 14, s1, 0.95);
+      const dress = Math.max(0, (f - 0.55) / 0.35);
+      if (dress > 0) {
+        ctx.fillStyle = s2;
+        seaSeed.forEach((s, i) => {
+          const a = [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6][i];
+          const r0 = 46 + 18 * s, r1 = 14;
+          const r = r0 + (r1 - r0) * ease(Math.min(1, dress * (1 + 0.35 * i)));
+          ctx.globalAlpha = Math.min(1, dress * 2);
+          ctx.beginPath();
+          ctx.arc(jx + r * Math.cos(a), jy + r * Math.sin(a), 4, 0, 7);
+          ctx.fill(); ctx.globalAlpha = 1;
+        });
+      }
+      if (f > 0.9) {
+        ctx.fillStyle = ink3;
+        ctx.font = "11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+        ctx.fillText("baryon number: stopped", jx, jy + 44);
+        ctx.fillText("charge: went forward →", cx + W * 0.24, cy - 46);
+      }
+    }
+  }
+  function run() {
+    seaSeed = [Math.random(), Math.random(), Math.random()];
+    if (reducedMotion) { draw(1); return; }
+    const t0 = performance.now(), dur = 5200;
+    (function loop(now) {
+      const f = Math.min(1, (now - t0) / dur);
+      draw(f);
+      if (f < 1) requestAnimationFrame(loop);
+    })(t0);
+  }
+  $("jn-run").addEventListener("click", run);
+  seaSeed = [0.3, 0.6, 0.9];
+  resize();  // initial static end-state
+})();
+
+/* ============================================================
    §8 Real simulation results
    ============================================================ */
 function drawResults() {
@@ -1581,8 +1879,19 @@ function drawResults() {
 }
 
 /* ---------- boot ---------- */
+// Deep links: web-font loading reflows the page after the browser's initial
+// anchor jump, leaving the viewport at the pre-reflow position (and the
+// page's smooth scroll-behavior lets competing scrolls cancel each other).
+// Once fonts settle, re-align to the hash target instantly.
+if (document.fonts && location.hash) {
+  document.fonts.ready.then(() => requestAnimationFrame(() => {
+    const t = document.getElementById(location.hash.slice(1));
+    if (t) t.scrollIntoView({ behavior: "instant", block: "start" });
+  }));
+}
+
 function drawAll() {
-  drawSchwinger(); drawLund(); drawDecay(); drawCosTheta(); drawDecoherence(); drawBell(); drawResults();
+  drawSchwinger(); drawLund(); drawDecay(); drawCosTheta(); drawDecoherence(); drawBell(); drawResults(); drawJunction(); drawJunctionIso();
 }
 drawAll();
 </script>
